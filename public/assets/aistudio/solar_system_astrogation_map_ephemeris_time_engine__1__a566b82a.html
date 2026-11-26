@@ -1,0 +1,3471 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solar System Astrogation Map &amp; Ephemeris Time Engine</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-void: #10141a;
+      --panel-bg: rgba(24, 29, 38, 0.96);
+      --panel-border: #64748b;
+      --retro-white: #ffffff;
+      --retro-light: #f1f5f9;
+      --retro-mid: #94a3b8;
+      --retro-dark: #1e2430;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-void);
+      color: #f8fafc;
+      font-family: 'Share Tech Mono', 'JetBrains Mono', monospace;
+      overflow: hidden;
+      text-shadow: none;
+    }
+    .font-pixel {
+      font-family: 'VT323', monospace;
+      letter-spacing: 0.05em;
+    }
+    .font-mono-tech {
+      font-family: 'Share Tech Mono', 'JetBrains Mono', monospace;
+    }
+    /* Authentic Retro Grey Workstation Beveled Panel */
+    .hud-panel {
+      background: #161b24;
+      border: 2px solid #64748b;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), inset 1px 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    /* Retro Push Buttons: Grey/White tactile palette */
+    .btn-tactical {
+      font-family: 'VT323', monospace;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      background: #232a37;
+      border: 1px solid #64748b;
+      color: #f1f5f9;
+      padding: 2px 7px;
+      line-height: 1.2;
+      transition: none;
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.15), 1px 1px 2px rgba(0, 0, 0, 0.4);
+    }
+    .btn-tactical:hover {
+      background: #ffffff;
+      color: #0b0f17;
+      border-color: #ffffff;
+    }
+    .btn-tactical.active {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: #0b0f17;
+      font-weight: bold;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.45);
+    }
+    /* Subtle Retro Workstation Scanlines (Monochrome/Grey) */
+    .crt-screen::before {
+      content: " ";
+      display: block;
+      position: fixed;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.22) 50%),
+                  linear-gradient(90deg, rgba(255, 255, 255, 0.01), rgba(0, 0, 0, 0.01));
+      background-size: 100% 3px, 6px 100%;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.5;
+    }
+    /* CRT Vignette Edge Shadow */
+    .crt-vignette {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      box-shadow: inset 0 0 70px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+      z-index: 51;
+    }
+    /* Custom grey/white scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #11151d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col select-none bg-[#10141a] text-slate-100 crt-screen">
+  <div class="crt-vignette"></div>
+
+  <!-- TOP COMMAND & TIME SYSTEM BAR -->
+  <header class="hud-panel z-30 border-b-2 border-slate-600 px-3 py-1.5 flex flex-wrap items-center justify-between gap-3 shrink-0 bg-[#161b24]">
+    <!-- Brand & DOS Prompt Title -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span class="font-pixel text-lg text-white font-bold tracking-wider hidden sm:inline">C:\ASTRO&gt;</span>
+        <div>
+          <div class="font-pixel text-base md:text-lg font-bold tracking-wider text-white flex items-center gap-2">
+            <span>SOLAR_OS.EXE [v3.11]</span>
+            <span class="text-xs px-1.5 py-0.2 rounded bg-slate-800 text-slate-200 border border-slate-600 hidden md:inline">80486-DX2 66MHz</span>
+          </div>
+          <div class="text-[10px] font-mono-tech text-slate-400 hidden sm:block">
+            KEPLERIAN ASTROGATION TERMINAL • 71 CELESTIAL BODIES (SOL TO ERIS 67.7 AU)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CORE TIME ENGINE CONTROLLER -->
+    <div class="flex items-center gap-1.5 bg-[#10141b] border border-slate-600 rounded px-2.5 py-1">
+      <span class="font-pixel text-sm text-slate-400 mr-1">TIME_SYS:</span>
+      <span id="sim-date-display" class="font-pixel text-sm text-white font-semibold min-w-[160px] tracking-wide">
+        T+0000.0 d (2026-11-11)
+      </span>
+      <div class="h-3.5 w-[1px] bg-slate-700 mx-1"></div>
+
+      <!-- Play / Pause -->
+      <button id="btn-pause" class="btn-tactical px-2 py-0.5 text-xs font-mono-tech rounded border border-slate-700 text-slate-200" title="Play / Pause Orbital Propagation (Space)">
+        PAUSE
+      </button>
+
+      <!-- Step Forward 1 Day -->
+      <button id="btn-step-day" class="btn-tactical px-2 py-0.5 text-xs font-mono-tech rounded border border-slate-700 text-slate-300" title="Step forward 1 day">
+        +1D
+      </button>
+
+      <!-- Reset Time to T=0 -->
+      <button id="btn-reset-time" class="btn-tactical px-2 py-0.5 text-xs font-mono-tech rounded border border-slate-700 text-slate-400" title="Reset ephemeris clock to T=0">
+        RESET
+      </button>
+
+      <div class="h-3.5 w-[1px] bg-slate-800 mx-1"></div>
+
+      <!-- Time Acceleration Multipliers -->
+      <div class="flex items-center gap-1">
+        <button data-speed="0.04167" class="speed-btn btn-tactical px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-300" title="1 Simulated Hour per Real Second">1H/s</button>
+        <button data-speed="1" class="speed-btn btn-tactical active px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-300" title="1 Simulated Day per Real Second">1D/s</button>
+        <button data-speed="7" class="speed-btn btn-tactical px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-300" title="7 Simulated Days per Real Second">7D/s</button>
+        <button data-speed="30" class="speed-btn btn-tactical px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-300" title="30 Simulated Days per Real Second">30D/s</button>
+        <button data-speed="365.25" class="speed-btn btn-tactical px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-300" title="1 Simulated Year per Real Second">1Y/s</button>
+        <button data-speed="1826.25" class="speed-btn btn-tactical px-1.5 py-0.5 text-[10px] font-mono-tech rounded border border-slate-700 text-slate-300" title="5 Simulated Years per Real Second">5Y/s</button>
+      </div>
+    </div>
+
+    <!-- UI Panel & Overlay Toolbar Toggles -->
+    <div class="flex items-center gap-1.5">
+      <button id="btn-toggle-toolbar" class="btn-tactical active px-2.5 py-1 text-xs font-mono-tech rounded border border-slate-700 text-slate-100" title="Toggle Overlay & Viewport Toolbar (O)">
+        OVERLAYS: ON
+      </button>
+      <button id="btn-toggle-left-dock" class="btn-tactical active px-2.5 py-1 text-xs font-mono-tech rounded border border-slate-700 text-slate-100" title="Toggle Celestial Catalog (C)">
+        CATALOG: ON
+      </button>
+      <button id="btn-toggle-right-dock" class="btn-tactical active px-2.5 py-1 text-xs font-mono-tech rounded border border-slate-700 text-slate-100" title="Toggle Space Body Stats (I)">
+        STATS: ON
+      </button>
+    </div>
+  </header>
+
+  <!-- UPPER SYSTEM TABS ROW (Directly below title bar: COLONIES, PRODUCTION, STOCKPILE) -->
+  <nav id="upper-tabs-bar" class="hud-panel z-30 border-b-2 border-slate-600 px-3 py-1.5 flex flex-wrap items-center gap-2 bg-[#12161f] shrink-0">
+    <button id="btn-toggle-colonies" class="btn-tactical active px-4 py-1 text-base font-pixel rounded border-2 border-slate-400 flex items-center gap-1.5" title="Open Colonies Population View">
+      <span>◈ COLONIES (1)</span>
+    </button>
+    <button id="btn-toggle-production" class="btn-tactical px-4 py-1 text-base font-pixel rounded border-2 border-slate-600 flex items-center gap-1.5" title="Open HoI4-Style Factory & Infrastructure Production Queue">
+      <span>⚙ PRODUCTION</span>
+    </button>
+    <button id="btn-toggle-stockpile" class="btn-tactical px-4 py-1 text-base font-pixel rounded border-2 border-slate-600 flex items-center gap-1.5" title="Open Colony Goods & Mined Resources Stockpile">
+      <span>▤ STOCKPILE</span>
+    </button>
+    <span class="text-[11px] font-mono-tech text-slate-400 ml-2 hidden md:inline">[EARTH WORKFORCE: <strong id="top-qual-readout" class="text-white">400.00M</strong> QUALIFIED • MINING INFRA: <strong id="top-mine-readout" class="text-white">80.0%</strong>]</span>
+  </nav>
+
+  <!-- SECONDARY MAP LAYER & THEATRE SHORTCUTS -->
+  <div id="secondary-toolbar" class="hud-panel z-20 border-b border-slate-800 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-tech shrink-0 transition-all duration-200">
+    <!-- Map Overlays -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <span class="text-slate-400 text-[10px] mr-1">OVERLAYS:</span>
+      <button data-layer="orbits" class="layer-btn btn-tactical active px-2 py-0.5 text-[10px] rounded border border-slate-700">ORBIT PATHS</button>
+      <button data-layer="moons" class="layer-btn btn-tactical active px-2 py-0.5 text-[10px] rounded border border-slate-700">SATELLITE SYSTEMS (53)</button>
+      <button data-layer="belts" class="layer-btn btn-tactical active px-2 py-0.5 text-[10px] rounded border border-slate-700">ASTEROID &amp; KUIPER BELTS</button>
+      <button data-layer="grid" class="layer-btn btn-tactical active px-2 py-0.5 text-[10px] rounded border border-slate-700">AU RANGE RINGS</button>
+      <button data-layer="labels" class="layer-btn btn-tactical active px-2 py-0.5 text-[10px] rounded border border-slate-700">NAMES &amp; LABELS</button>
+      <button data-layer="resources" class="layer-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-700" title="Show Raw Material Accessibility % on Map">RESOURCE %</button>
+    </div>
+
+    <!-- Quick Camera Jump Presets -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <span class="text-slate-400 text-[10px] mr-1">VIEWPORT:</span>
+      <button data-preset="full" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-700 text-slate-100">FULL SYSTEM (68 AU)</button>
+      <button data-preset="inner" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-700">INNER (0–2 AU)</button>
+      <button data-preset="earth" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-500 text-slate-100">EARTH-MOON</button>
+      <button data-preset="belt" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-700">ASTEROID BELT</button>
+      <button data-preset="jupiter" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-400/40 text-slate-200">JOVIAN MOONS</button>
+      <button data-preset="saturn" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-500 text-slate-200">SATURNIAN MOONS</button>
+      <button data-preset="kuiper" class="preset-btn btn-tactical px-2 py-0.5 text-[10px] rounded border border-slate-700">KUIPER &amp; ERIS</button>
+    </div>
+
+    <!-- Toolbar Close Button -->
+    <div class="flex items-center gap-1.5 ml-auto sm:ml-0">
+      <button id="btn-close-toolbar" class="text-slate-400 hover:text-white px-2 py-0.5 rounded border border-slate-700 text-xs font-mono-tech leading-none" title="Hide Overlay & Viewport Bar (O)">✕</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE: LEFT OUTLINER + CENTER MAP CANVAS + RIGHT TELEMETRY INSPECTOR -->
+  <div class="relative flex-1 flex overflow-hidden">
+        <!-- HALF-SCREEN COLONIES, PRODUCTION & STOCKPILE MANAGEMENT TERMINAL -->
+        <div id="colonies-panel" class="hud-panel absolute top-2 left-2 z-40 w-[calc(100vw-16px)] md:w-[52vw] min-w-[340px] max-w-[900px] max-h-[calc(100%-16px)] rounded pointer-events-auto flex flex-col overflow-hidden border-2 border-white shadow-[0_12px_48px_rgba(0,0,0,0.9)]">
+          <!-- Panel Title Bar & Breadcrumb Path -->
+          <div class="bg-[#232a37] border-b border-slate-600 px-2.5 py-1.5 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-xs font-pixel tracking-wider text-white">
+              <button id="crumb-colonies" class="hover:underline text-slate-200 font-bold">COLONIES (1)</button>
+              <span class="text-slate-400">&gt;</span>
+              <button id="crumb-earth" class="hover:underline text-white font-bold">EARTH</button>
+              <span id="crumb-pop-sep" class="text-slate-400">&gt;</span>
+              <span id="crumb-pop" class="bg-white text-black px-1.5 py-0.2 rounded-sm font-bold">POPULATION</span>
+            </div>
+            <button id="btn-close-colonies" class="text-slate-300 hover:text-white px-1.5 py-0.2 rounded border border-slate-600 text-xs font-mono-tech leading-none" title="Minimize Colonies Window">✕</button>
+          </div>
+
+          <!-- Level 1: Colony List Selector (Earth is the only colony at game start) -->
+          <div class="bg-[#12161f] border-b border-slate-800 px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono-tech">
+            <span class="text-slate-400 text-[10px]">ACTIVE COLONY LIST (1):</span>
+            <div class="flex items-center gap-1">
+              <button id="btn-select-colony-earth" class="btn-tactical active px-2 py-0.5 text-xs rounded border border-white">
+                1. EARTH [SOL III]
+              </button>
+            </div>
+          </div>
+
+          <!-- Level 2: Large Colony Sub-Menu Tabs (POPULATION | PRODUCTION | STOCKPILE) -->
+          <div class="bg-[#161b24] border-b border-slate-700 p-2 flex flex-col gap-1.5 font-mono-tech shrink-0">
+            <div class="grid grid-cols-3 gap-2">
+              <button id="btn-colony-sub-pop" class="btn-tactical active py-1.5 px-3 rounded text-center text-base font-pixel tracking-wider">
+                ▸ POPULATION
+              </button>
+              <button id="btn-colony-sub-prod" class="btn-tactical py-1.5 px-3 rounded text-center text-base font-pixel tracking-wider">
+                ⚙ PRODUCTION
+              </button>
+              <button id="btn-colony-sub-stock" class="btn-tactical py-1.5 px-3 rounded text-center text-base font-pixel tracking-wider">
+                ▤ STOCKPILE
+              </button>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400 px-0.5">
+              <span>SECTOR AUTHORITY: TERRA CENTRAL COMMAND</span>
+              <span id="colony-mode-status" class="text-white font-semibold tracking-wider">FED-BUREAU // DEMOG_SYS</span>
+            </div>
+          </div>
+
+          <!-- Level 3: Earth Colony Population & Growth Readout -->
+          <div id="colony-population-view" class="p-2.5 space-y-2.5 text-xs font-mono-tech bg-[#141821] overflow-y-auto">
+            <!-- Total Population & Net Growth Header -->
+            <div class="bg-[#0e1218] border border-slate-700 rounded p-2 flex items-center justify-between">
+              <div>
+                <div class="text-[9px] text-slate-400 uppercase">TOTAL COLONY POPULATION</div>
+                <div id="col-total-pop" class="text-base font-bold text-white tracking-wide">12.000 Billion</div>
+                <div id="col-total-exact" class="text-[10px] text-slate-400">12,000,000,000 Citizens</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[9px] text-slate-400 uppercase">NET NATURAL GROWTH</div>
+                <div id="col-total-growth" class="text-xs font-bold text-slate-100">+100.80M / yr</div>
+                <div class="text-[9px] text-slate-400">Birth Rate: +0.84% / yr</div>
+              </div>
+            </div>
+
+            <!-- Civilian Infrastructure % & Qualified Worker Limit -->
+            <div class="bg-[#0e1218] border border-slate-700 rounded p-2 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] text-white font-semibold uppercase">CIVILIAN INFRASTRUCTURE LIMIT</span>
+                <span id="col-infra-pct" class="text-xs font-bold bg-white text-black px-1.5 py-0.2 rounded-sm">13.0%</span>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-slate-300">
+                <span>Max Qualified Workers Cap:</span>
+                <strong id="col-qual-cap" class="text-white">1.560 Billion (13.0%)</strong>
+              </div>
+              <!-- Visual Composition & Cap Bar -->
+              <div class="relative w-full h-3 bg-[#1a202c] border border-slate-600 rounded-sm overflow-hidden" title="White = Current Qualified Workers | Striped Grey = Available Infrastructure Cap | Dark = Underclass">
+                <!-- Available Infrastructure Cap Zone (13%) -->
+                <div id="col-bar-cap" class="absolute top-0 left-0 h-full bg-slate-600/60 border-r-2 border-white" style="width: 13%"></div>
+                <!-- Actual Qualified Workers Filled (3.33% initially) -->
+                <div id="col-bar-qual" class="
+                  absolute top-0 left-0 h-full bg-white
+                " style="width: 3.33%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[9px] text-slate-400">
+                <span>0% (Zero Qualified)</span>
+                <span id="col-cap-usage">Cap Used: 25.6% (400.0M / 1.56B)</span>
+                <span>100% (All Qualified)</span>
+              </div>
+            </div>
+
+            <!-- Mining Infrastructure Indicator -->
+            <div class="bg-[#0e1218] border border-slate-700 rounded p-2 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] text-white font-semibold uppercase">MINING INFRASTRUCTURE</span>
+                <span id="col-mine-infra-pct" class="text-xs font-bold bg-white text-black px-1.5 py-0.2 rounded-sm">80.0%</span>
+              </div>
+              <div class="relative w-full h-2.5 bg-[#1a202c] border border-slate-600 rounded-sm overflow-hidden">
+                <div id="col-bar-mine" class="absolute top-0 left-0 h-full bg-slate-300" style="width: 80%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[9px] text-slate-400">
+                <span>0% (Zero Mining)</span>
+                <span>Yield = Availability % × (Mine % / 100)</span>
+                <span>100% (Full Cap)</span>
+              </div>
+            </div>
+
+            <!-- Two-Class Demographic Breakdown: Underclass vs Qualified Workers -->
+            <div class="grid grid-cols-2 gap-2">
+              <!-- UNDERCLASS CITIZENS -->
+              <div class="bg-[#0e1218] border border-slate-700 rounded p-2 space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] text-slate-300 font-bold uppercase">UNDERCLASS</span>
+                  <span id="col-under-share" class="text-[9px] px-1 rounded bg-slate-800 text-slate-300 border border-slate-700">96.67%</span>
+                </div>
+                <div id="col-under-pop" class="text-sm font-bold text-slate-100">11.600 Billion</div>
+                <div id="col-under-exact" class="text-[9px] text-slate-400">11,600,000,000</div>
+                <div class="border-t border-slate-800 pt-1 mt-1 space-y-0.5 text-[9px]">
+                  <div class="flex justify-between text-slate-300">
+                    <span>Birth Rate:</span>
+                    <span class="text-white">+0.84% / yr</span>
+                  </div>
+                  <div class="flex justify-between text-slate-300">
+                    <span>To Qualified:</span>
+                    <span id="col-under-conv-rate" class="text-slate-200">-3.00% / yr</span>
+                  </div>
+                  <div class="flex justify-between text-slate-400 pt-0.5">
+                    <span>Net Change:</span>
+                    <span id="col-under-net" class="text-slate-200 font-semibold">-250.56M / yr</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- QUALIFIED WORKERS -->
+              <div class="bg-[#0e1218] border border-slate-500 rounded p-2 space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] text-white font-bold uppercase">QUALIFIED WORKERS</span>
+                  <span id="col-qual-share" class="text-[9px] px-1 rounded bg-white text-black font-bold">3.33%</span>
+                </div>
+                <div id="col-qual-pop" class="text-sm font-bold text-white">400.00 Million</div>
+                <div id="col-qual-exact" class="text-[9px] text-slate-400">400,000,000</div>
+                <div class="border-t border-slate-800 pt-1 mt-1 space-y-0.5 text-[9px]">
+                  <div class="flex justify-between text-slate-300">
+                    <span>Birth Rate:</span>
+                    <span class="text-white">+0.84% / yr</span>
+                  </div>
+                  <div class="flex justify-between text-slate-300">
+                    <span>Promoted In:</span>
+                    <span id="col-qual-inflow" class="text-white">+348.00M / yr</span>
+                  </div>
+                  <div class="flex justify-between text-slate-400 pt-0.5">
+                    <span>Net Change:</span>
+                    <span id="col-qual-net" class="text-white font-semibold">+351.36M / yr</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+
+          </div>
+
+          <!-- VIEW 2: HEARTS OF IRON 4 STYLE PRODUCTION QUEUE (#colony-production-view) -->
+          <div id="colony-production-view" class="hidden p-3 space-y-2.5 text-xs font-mono-tech bg-[#141821] overflow-y-auto max-h-[68vh]">
+            <!-- Retro Industrial Bureau Banner -->
+            <div class="bg-[#1b222e] border border-slate-600 rounded px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+              <span class="text-white font-bold tracking-wider">AEGIS-IND // ORBITAL &amp; SURFACE ASSEMBLY LINES</span>
+              <span class="text-slate-400">SHIFT STATUS: NOMINAL</span>
+            </div>
+
+            <!-- Qualified Worker Factory Pool Summary -->
+            <div class="bg-[#0e1218] border border-slate-700 rounded p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="text-slate-400 uppercase">QUALIFIED WORKER POOL (FACTORY CAPACITY)</span>
+                <span id="prod-pool-total" class="text-white font-bold">400.00M Total</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-[11px] pt-0.5">
+                <div class="bg-[#161b24] border border-slate-800 rounded px-2.5 py-1.5 flex justify-between">
+                  <span class="text-slate-400">Assigned Workforce:</span>
+                  <strong id="prod-pool-assigned" class="text-white">0.00M</strong>
+                </div>
+                <div class="bg-[#161b24] border border-slate-800 rounded px-2.5 py-1.5 flex justify-between">
+                  <span class="text-slate-400">Unassigned Reserve:</span>
+                  <strong id="prod-pool-free" class="text-slate-200">400.00M</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Add New Production Task Controls (Grid layout guarantees + ADD TASK stays inside border) -->
+            <div class="bg-[#0e1218] border border-slate-600 rounded p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="select-prod-item" class="block text-[10px] text-white font-semibold uppercase tracking-wide">COMMISSION NEW ASSEMBLY LINE</label>
+                <span class="text-[9px] text-slate-400">GOODS &amp; INFRASTRUCTURE</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 w-full">
+                <select id="select-prod-item" class="sm:col-span-3 w-full min-w-0 bg-[#161b24] border border-slate-500 rounded px-2.5 py-1.5 text-xs text-white outline-none focus:border-white">
+                  <option value="generators">Generators (10/mo per 100M Workers)</option>
+                  <option value="solar_panels">Solar Panels (20/mo per 100M Workers)</option>
+                  <option value="weapons">Weapons (15/mo per 100M Workers)</option>
+                  <option value="civ_infra">Civilian Infrastructure (+0.1%/mo per 100M)</option>
+                  <option value="mine_infra">Mining Infrastructure (+0.1%/mo per 100M)</option>
+                </select>
+                <button id="btn-add-prod-task" class="sm:col-span-1 w-full btn-tactical py-1.5 px-3 rounded border-2 border-white text-sm font-bold text-center">
+                  + ADD TASK
+                </button>
+              </div>
+            </div>
+
+            <!-- Active Production Lines Container -->
+            <div id="prod-tasks-list" class="space-y-2"></div>
+          </div>
+
+          <!-- VIEW 3: COLONY STOCKPILE (GOODS & MINED RESOURCES) (#colony-stockpile-view) -->
+          <div id="colony-stockpile-view" class="hidden p-3 space-y-2.5 text-xs font-mono-tech bg-[#141821] overflow-y-auto max-h-[68vh]">
+            <div class="bg-[#1b222e] border border-slate-600 rounded px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+              <span class="text-white font-bold tracking-wider">LOGISTICS // ORBITAL DEPOT &amp; EXTRACTION LEDGER</span>
+              <span class="text-slate-400">CUSTODY: LOCAL COLONY</span>
+            </div>
+            <!-- Section 1: Manufactured Goods (Produced in Factories) -->
+            <div class="bg-[#0e1218] border border-slate-700 rounded p-2 space-y-1.5">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+                <span class="text-[10px] text-white font-bold uppercase tracking-wider">1. MANUFACTURED GOODS STOCKPILE</span>
+                <span class="text-[9px] text-slate-400">FACTORY OUTPUT</span>
+              </div>
+              <div id="stockpile-goods-list" class="space-y-1"></div>
+              <div class="border-t border-slate-800 pt-1.5 mt-1 grid grid-cols-2 gap-1.5 text-[10px]">
+                <div class="bg-[#161b24] px-2 py-1 rounded border border-slate-800 flex justify-between">
+                  <span class="text-slate-400">Civ Infra:</span>
+                  <strong id="stock-civ-infra" class="text-white">13.00%</strong>
+                </div>
+                <div class="bg-[#161b24] px-2 py-1 rounded border border-slate-800 flex justify-between">
+                  <span class="text-slate-400">Mine Infra:</span>
+                  <strong id="stock-mine-infra" class="text-white">80.00%</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2: Raw Resources (Produced by Mining Infrastructure) -->
+            <div class="bg-[#0e1218] border border-slate-700 rounded p-2 space-y-1.5">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+                <span class="text-[10px] text-white font-bold uppercase tracking-wider">2. RAW RESOURCES STOCKPILE</span>
+                <span id="stock-mining-badge" class="text-[9px] px-1.5 py-0.2 rounded bg-white text-black font-bold">MINES: 80.0%</span>
+              </div>
+              <div class="text-[9px] text-slate-400 leading-tight">
+                Monthly Mining Output = Body Availability % × (Mining Infrastructure % / 100).
+              </div>
+              <div id="stockpile-resources-list" class="space-y-1 pt-0.5"></div>
+            </div>
+          </div>
+        </div>
+
+
+    <!-- LEFT DOCK: CELESTIAL OUTLINER & DISTANCE MEASUREMENT -->
+    <aside id="left-dock" class="hud-panel z-20 w-72 md:w-80 border-r border-slate-700 flex flex-col shrink-0 transition-all duration-200">
+      <!-- Search & Filters -->
+      <div class="p-2.5 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-mono-tech text-xs font-bold tracking-wider text-white">CELESTIAL CATALOG (71)</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-toggle-subsystems" class="text-[10px] font-mono-tech text-slate-400 hover:text-slate-100 px-1.5 py-0.5 rounded border border-slate-700">EXPAND ALL</button>
+            <button id="btn-close-left-dock" class="text-slate-400 hover:text-white px-2 py-0.5 rounded border border-slate-700 text-xs font-mono-tech leading-none" title="Close Celestial Catalog (C)">✕</button>
+          </div>
+        </div>
+        <div class="relative">
+          <input
+            id="search-bodies"
+            type="text"
+            placeholder="Search planet, moon, asteroid..."
+            class="w-full bg-slate-950/90 border border-slate-700/80 focus:border-slate-400 rounded px-2.5 py-1 text-xs font-mono-tech text-slate-100 placeholder-slate-500 outline-none"
+          />
+          <button id="btn-clear-search" class="hidden absolute right-2 top-1.5 text-[10px] font-mono-tech text-slate-400 hover:text-white">CLR</button>
+        </div>
+        <!-- Category Filters -->
+        <div class="grid grid-cols-3 gap-1 text-[10px] font-mono-tech">
+          <button data-filter="all" class="filter-btn btn-tactical active py-0.5 rounded border border-slate-700">ALL (71)</button>
+          <button data-filter="planet" class="filter-btn btn-tactical py-0.5 rounded border border-slate-700">PLANETS (8)</button>
+          <button data-filter="dwarf" class="filter-btn btn-tactical py-0.5 rounded border border-slate-700">DWARF/BELT (9)</button>
+          <button data-filter="moon" class="filter-btn btn-tactical py-0.5 rounded border border-slate-700">MOONS (53)</button>
+          <button data-filter="inner" class="filter-btn btn-tactical py-0.5 rounded border border-slate-700">INNER (0–3 AU)</button>
+          <button data-filter="outer" class="filter-btn btn-tactical py-0.5 rounded border border-slate-700">OUTER (5–68 AU)</button>
+        </div>
+      </div>
+
+      <!-- Hierarchical Body List -->
+      <div id="outliner-list" class="flex-1 overflow-y-auto p-1.5 space-y-1 text-xs font-mono-tech"></div>
+
+      <!-- Bottom Distance & Light-Time Vector Measurement -->
+      <div class="border-t border-slate-800 bg-slate-950/90 p-2.5 space-y-2 shrink-0">
+        <div class="flex items-center justify-between text-[11px] font-mono-tech">
+          <span class="font-bold text-white">ASTROGATION DISTANCE</span>
+          <span id="transfer-comm-delay" class="text-[10px] text-slate-100">1c Delay: 8.3m</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono-tech">
+          <div>
+            <label for="select-origin" class="block text-[9px] text-slate-400 mb-0.5">ORIGIN BODY</label>
+            <select id="select-origin" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-slate-400"></select>
+          </div>
+          <div>
+            <label for="select-target" class="block text-[9px] text-slate-400 mb-0.5">TARGET BODY</label>
+            <select id="select-target" class="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-slate-400"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-1 bg-slate-900/90 border border-slate-800 rounded p-1.5 text-[10px] font-mono-tech text-center">
+          <div>
+            <div class="text-slate-400 text-[9px]">DISTANCE</div>
+            <div id="calc-dist" class="text-slate-100 font-semibold">4.20 AU</div>
+          </div>
+          <div>
+            <div class="text-slate-400 text-[9px]">KM SPAN</div>
+            <div id="calc-km" class="text-slate-200 font-semibold">628M km</div>
+          </div>
+          <div>
+            <div class="text-slate-400 text-[9px]">LIGHT TIME</div>
+            <div id="calc-time" class="text-emerald-300 font-semibold">34.9 min</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER SOLAR SYSTEM CANVAS -->
+    <main class="relative flex-1 h-full overflow-hidden bg-[#0e1218]">
+      <canvas id="starmap-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+      <!-- Floating Summon Button when Secondary Toolbar is hidden -->
+      <button id="btn-summon-toolbar" class="hidden absolute top-2 left-1/2 -translate-x-1/2 hud-panel z-30 px-3 py-1 rounded-full border border-sky-500/40 text-[10px] font-mono-tech text-slate-100 hover:bg-slate-800 transition flex items-center gap-1.5 shadow-2xl cursor-pointer" title="Show Overlays & Viewports (O)">
+        <span>▼</span>
+        <span>OVERLAYS &amp; VIEWPORTS [O]</span>
+      </button>
+
+      <!-- Floating Summon Buttons when panels are closed -->
+      <button id="btn-summon-left" class="hidden absolute left-2 top-1/2 -translate-y-1/2 hud-panel z-30 px-2 py-3 rounded-r border-l-0 border-sky-500/40 text-xs font-mono-tech text-slate-100 hover:bg-slate-800 transition flex flex-col items-center gap-1 shadow-2xl cursor-pointer" title="Open Celestial Catalog (C)">
+        <span class="text-xs">▶</span>
+        <span class="text-[9px] [writing-mode:vertical-lr] tracking-widest uppercase">CATALOG</span>
+      </button>
+
+      <button id="btn-summon-right" class="hidden absolute right-2 top-1/2 -translate-y-1/2 hud-panel z-30 px-2 py-3 rounded-l border-r-0 border-sky-500/40 text-xs font-mono-tech text-slate-100 hover:bg-slate-800 transition flex flex-col items-center gap-1 shadow-2xl cursor-pointer" title="Open Space Body Stats (I)">
+        <span class="text-xs">◀</span>
+        <span class="text-[9px] [writing-mode:vertical-lr] tracking-widest uppercase">BODY STATS</span>
+      </button>
+
+      <!-- Top-Left Corner HUD: COLONIES > EARTH > POPULATION/PRODUCTION/STOCKPILE & Camera Scale -->
+      <div class="absolute top-3 left-3 pointer-events-none flex flex-col items-start gap-2 z-20">
+
+        <div class="hud-panel px-3 py-2 rounded pointer-events-auto max-w-xs">
+          <div class="flex items-center justify-between gap-4 text-[10px] font-mono-tech text-slate-400">
+            <span>ZOOM: <strong id="hud-zoom-val" class="text-slate-100">1.00x</strong></span>
+            <span>VIEWPORT: <strong id="hud-span-val" class="text-slate-200">28.5 AU</strong></span>
+          </div>
+          <!-- Dynamic Scale Bar -->
+          <div class="mt-1.5 flex items-center gap-2">
+            <div class="h-1.5 w-28 border-b-2 border-l-2 border-r-2 border-slate-400/80"></div>
+            <span id="hud-ruler-label" class="text-[10px] font-mono-tech text-slate-100 font-semibold">5.00 AU (748M km)</span>
+          </div>
+          <div id="hud-cursor-coords" class="mt-1 text-[10px] font-mono-tech text-slate-400">
+            CURSOR: R = 1.00 AU | θ = 0.0° | 1c = 8.3m
+          </div>
+        </div>
+
+        <!-- Subsystem Mode Banner -->
+        <div id="subsystem-banner" class="hidden hud-panel border-slate-500 px-3 py-2 rounded pointer-events-auto">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="text-[9px] font-mono-tech text-white uppercase tracking-wider">LOCAL SATELLITE SYSTEM LOCK</div>
+              <div id="subsystem-banner-title" class="font-mono-tech text-xs font-bold text-white">JUPITER HILL SPHERE (12 MOONS)</div>
+            </div>
+            <button id="btn-exit-subsystem" class="px-2 py-1 rounded bg-slate-800 hover:bg-amber-500/35 border border-slate-400 text-white text-[10px] font-mono-tech">
+              EXIT [ESC]
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center Canvas HUD Controls -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 hud-panel px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-mono-tech z-10">
+        <button id="btn-zoom-in" class="btn-tactical w-7 h-7 rounded-full border border-slate-700 flex items-center justify-center text-slate-100 font-bold" title="Zoom In (+)">+</button>
+        <button id="btn-zoom-out" class="btn-tactical w-7 h-7 rounded-full border border-slate-700 flex items-center justify-center text-slate-100 font-bold" title="Zoom Out (-)">−</button>
+        <div class="h-4 w-[1px] bg-slate-700 mx-1"></div>
+        <button id="btn-enter-subsystem" class="btn-tactical px-3 py-1 rounded-full border border-slate-500 text-slate-200 text-[10px]" title="Focus on selected body's moon subsystem">
+          INSPECT MOONS
+        </button>
+        <button id="btn-follow-selected" class="btn-tactical active px-3 py-1 rounded-full border border-slate-700 text-[10px]" title="Track selected body along its orbit">
+          TRACK: ON
+        </button>
+        <button id="btn-reset-view" class="btn-tactical px-3 py-1 rounded-full border border-slate-700 text-[10px]" title="Reset Camera to Sol">
+          CENTER SOL
+        </button>
+      </div>
+    </main>
+
+    <!-- RIGHT DOCK: ASTRONOMICAL TELEMETRY INSPECTOR -->
+    <aside id="right-dock" class="hud-panel z-20 w-80 md:w-96 border-l border-slate-700 flex flex-col shrink-0 transition-all duration-200">
+      <!-- Header -->
+      <div class="p-3 border-b border-slate-800 bg-slate-950/70">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span id="insp-type-badge" class="text-[10px] font-mono-tech px-1.5 py-0.5 rounded bg-slate-800 border border-slate-500 text-slate-100 uppercase">TERRESTRIAL PLANET</span>
+            <h2 id="insp-name" class="font-mono-tech text-lg font-bold text-white mt-1 tracking-wide">EARTH</h2>
+            <p id="insp-subtitle" class="text-[11px] font-mono-tech text-slate-400">Sol III • 1.000 AU Semi-Major Axis</p>
+          </div>
+          <div class="flex flex-col items-end gap-1">
+            <div class="flex items-center gap-1">
+              <button id="btn-insp-focus" class="btn-tactical px-2 py-1 rounded border border-sky-500/40 text-[10px] font-mono-tech text-slate-100">
+                FOCUS CAM
+              </button>
+              <button id="btn-insp-set-target" class="btn-tactical px-2 py-1 rounded border border-amber-500/40 text-[10px] font-mono-tech text-slate-200">
+                SET TARGET
+              </button>
+              <button id="btn-close-right-dock" class="text-slate-400 hover:text-white px-2 py-1 rounded border border-slate-700 text-xs font-mono-tech leading-none" title="Close Body Stats (I)">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real-Time Mini Satellite Scope -->
+        <div class="mt-2.5 relative h-32 w-full rounded bg-[#0f131a] border border-slate-800 overflow-hidden">
+          <canvas id="subsystem-scope-canvas" class="w-full h-full block cursor-pointer" title="Click orbiting satellite to inspect"></canvas>
+          <div class="absolute top-1.5 left-2 text-[9px] font-mono-tech text-white/90 pointer-events-none">
+            LOCAL SATELLITE RADAR SCOPE
+          </div>
+          <div id="scope-moon-count" class="absolute bottom-1.5 right-2 text-[9px] font-mono-tech text-slate-200 pointer-events-none">
+            1 Natural Moon
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Buttons -->
+      <div class="grid grid-cols-3 border-b border-slate-800 text-[11px] font-mono-tech bg-slate-950/80">
+        <button data-tab="telemetry" class="insp-tab-btn btn-tactical active py-2 border-b-2 border-slate-400 text-center font-semibold">EPHEMERIS &amp; PHYSICS</button>
+        <button data-tab="moons" class="insp-tab-btn btn-tactical py-2 border-b-2 border-transparent text-center font-semibold">MOONS (<span id="tab-moon-num">1</span>)</button>
+        <button data-tab="resources" class="insp-tab-btn btn-tactical py-2 border-b-2 border-transparent text-center font-semibold">RESOURCES</button>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-3 text-xs font-mono-tech">
+
+        <!-- TAB 1: EPHEMERIS & PHYSICAL METRICS -->
+        <div id="tab-panel-telemetry" class="space-y-3">
+          <!-- Physical Parameters -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2.5">
+            <div class="text-[10px] text-white uppercase tracking-wider mb-2 font-semibold">
+              PHYSICAL DIMENSIONS (NASA / JPL VERIFIED)
+            </div>
+            <div class="grid grid-cols-2 gap-y-2 gap-x-3 text-[11px]">
+              <div>
+                <div class="text-slate-400 text-[9px]">EQUATORIAL DIAMETER</div>
+                <div id="stat-diameter" class="text-slate-100 font-semibold">12,756 km</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">TOTAL MASS</div>
+                <div id="stat-mass" class="text-slate-100 font-semibold">5.97 × 10²⁴ kg</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">SURFACE GRAVITY</div>
+                <div id="stat-gravity" class="text-slate-200 font-semibold">9.8 m/s² (1.00 G)</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">ESCAPE VELOCITY</div>
+                <div id="stat-escape" class="text-slate-100 font-semibold">11.2 km/s</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">MEAN TEMPERATURE</div>
+                <div id="stat-temp" class="text-slate-100 font-semibold">15 °C</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">BULK DENSITY</div>
+                <div id="stat-density" class="text-slate-100 font-semibold">5,514 kg/m³</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Orbital Ephemeris -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2.5">
+            <div class="text-[10px] text-white uppercase tracking-wider mb-2 font-semibold">
+              ORBITAL EPHEMERIS &amp; KEPLERIAN ELEMENTS
+            </div>
+            <div class="grid grid-cols-2 gap-y-2 gap-x-3 text-[11px]">
+              <div>
+                <div class="text-slate-400 text-[9px]">SEMI-MAJOR AXIS</div>
+                <div id="stat-sma" class="text-slate-100 font-semibold">149.6 × 10⁶ km (1.000 AU)</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">SIDEREAL ORBITAL PERIOD</div>
+                <div id="stat-period" class="text-slate-100 font-semibold">365.2 days (1.00 yr)</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">PERIHELION / APHELION</div>
+                <div id="stat-apsides" class="text-slate-100 font-semibold">147.1M / 152.1M km</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[9px]">ECCENTRICITY &amp; VELOCITY</div>
+                <div id="stat-ecc" class="text-slate-100 font-semibold">e = 0.017 • 29.8 km/s</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2.5 text-slate-300 text-[11px] leading-relaxed" id="insp-desc"></div>
+
+          <!-- Source Citation -->
+          <div class="pt-1 flex items-center justify-between text-[10px] text-slate-400">
+            <span>OFFICIAL SOURCE:</span>
+            <a id="insp-source-link" href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener noreferrer" class="text-white hover:underline">
+              NASA NSSDCA / JPL Ephemeris ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- TAB 2: MOONS LIST -->
+        <div id="tab-panel-moons" class="hidden space-y-2">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span id="moon-tab-header-label">ORBITING SATELLITES</span>
+            <button id="btn-zoom-moons-tab" class="text-slate-200 hover:underline text-[10px]">FOCUS SUBSYSTEM ↗</button>
+          </div>
+          <div id="inspector-moon-list" class="space-y-1.5"></div>
+        </div>
+
+        <!-- TAB 3: RAW MATERIAL ACCESSIBILITY SYSTEM (0% - 100%) -->
+        <div id="tab-panel-resources" class="hidden space-y-3">
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-white uppercase tracking-wider font-semibold">EXTRACTION ACCESSIBILITY</span>
+              <span id="res-overall-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-white font-bold">AVG: --%</span>
+            </div>
+            <div id="res-condition-note" class="text-[10px] text-slate-400 leading-snug">
+              Unbounded reserves; yield rate is governed solely by surface &amp; orbital accessibility (0% = Inaccessible, 100% = Ideal).
+            </div>
+          </div>
+
+          <!-- 6 Raw Material Accessibility Meters -->
+          <div id="res-bars-container" class="space-y-2"></div>
+
+          <!-- Top System-Wide Sources for Selected Material -->
+          <div class="bg-slate-900/60 border border-slate-800 rounded p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="res-top-title" class="text-[10px] text-white uppercase tracking-wider font-semibold">TOP SOURCES: FERRIC &amp; TITANIUM</span>
+              <span class="text-[9px] text-slate-400">CLICK TO FOCUS</span>
+            </div>
+            <div id="res-top-list" class="space-y-1"></div>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- INLINE JAVASCRIPT: PURE MAP, REAL ORBITAL EPHEMERIS & TIME SYSTEM -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. GROUNDED CELESTIAL BODIES DATABASE (NASA NSSDCA & JPL EPHEMERIS)
+      //    1 Star + 8 Major Planets + 9 Dwarf/Asteroids + 53 Major Moons = 71 Bodies
+      // =========================================================================
+      const CELESTIAL_BODIES = [
+        {
+          id: 'sol',
+          name: 'Sol (The Sun)',
+          category: 'star',
+          subtype: 'G2V Main-Sequence Star (System Center)',
+          color: '#fbbf24',
+          glowColor: 'rgba(251, 191, 36, 0.55)',
+          smaAU: 0,
+          smaKmM: 0,
+          periKmM: 0,
+          aphKmM: 0,
+          periodDays: 25.38,
+          orbitalVelKms: 0,
+          eccentricity: 0,
+          diameterKm: 1391400,
+          massText: '1,989,100 × 10²⁴ kg',
+          gravityMs2: 274.0,
+          escapeVelKms: 617.6,
+          meanTempC: 5499,
+          densityKgm3: 1408,
+          angleDeg: 0,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html',
+          desc: 'Central star of the Solar System containing 99.86% of the system’s total mass. Its gravitational field defines the orbital trajectories of all orbiting planets, dwarf planets, asteroids, and comets.',
+          moons: []
+        },
+
+        // --- 1. MERCURY ---
+        {
+          id: 'mercury',
+          name: 'Mercury',
+          category: 'planet',
+          subtype: 'Inner Terrestrial Planet (Sol I)',
+          color: '#94a3b8',
+          glowColor: 'rgba(148, 163, 184, 0.35)',
+          smaAU: 0.387,
+          smaKmM: 57.9,
+          periKmM: 46.0,
+          aphKmM: 69.8,
+          periodDays: 88.0,
+          orbitalVelKms: 47.4,
+          eccentricity: 0.206,
+          diameterKm: 4879,
+          massText: '0.330 × 10²⁴ kg',
+          gravityMs2: 3.7,
+          escapeVelKms: 4.3,
+          meanTempC: 167,
+          densityKgm3: 5429,
+          angleDeg: 42,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/',
+          desc: 'Innermost and smallest major planet in the Solar System. Highly eccentric orbit (0.206) with an 88-day sidereal orbital period and extreme surface temperature swings.',
+          moons: []
+        },
+
+        // --- 2. VENUS ---
+        {
+          id: 'venus',
+          name: 'Venus',
+          category: 'planet',
+          subtype: 'Terrestrial Planet (Sol II)',
+          color: '#fde68a',
+          glowColor: 'rgba(253, 230, 138, 0.35)',
+          smaAU: 0.723,
+          smaKmM: 108.2,
+          periKmM: 107.5,
+          aphKmM: 108.9,
+          periodDays: 224.7,
+          orbitalVelKms: 35.0,
+          eccentricity: 0.007,
+          diameterKm: 12104,
+          massText: '4.87 × 10²⁴ kg',
+          gravityMs2: 8.9,
+          escapeVelKms: 10.4,
+          meanTempC: 464,
+          densityKgm3: 5243,
+          angleDeg: 135,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/',
+          desc: 'Second planet from the Sun with the lowest orbital eccentricity (0.007) of any major planet. Shrouded in a dense carbon-dioxide atmosphere with a 92-bar surface pressure.',
+          moons: []
+        },
+
+        // --- 3. EARTH & MOON ---
+        {
+          id: 'earth',
+          name: 'Earth',
+          category: 'planet',
+          subtype: 'Terrestrial Planet (Sol III)',
+          color: '#38bdf8',
+          glowColor: 'rgba(56, 189, 248, 0.5)',
+          smaAU: 1.000,
+          smaKmM: 149.6,
+          periKmM: 147.1,
+          aphKmM: 152.1,
+          periodDays: 365.25,
+          orbitalVelKms: 29.8,
+          eccentricity: 0.017,
+          diameterKm: 12756,
+          massText: '5.97 × 10²⁴ kg',
+          gravityMs2: 9.8,
+          escapeVelKms: 11.2,
+          meanTempC: 15,
+          densityKgm3: 5514,
+          angleDeg: 215,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html',
+          desc: 'Third planet from the Sun and standard astronomical baseline (1.000 AU = 149,597,870 km). Accompanied by one large natural satellite (Luna).',
+          moons: [
+            {
+              id: 'moon',
+              name: 'Moon (Luna)',
+              parentId: 'earth',
+              distKmK: 384,
+              periodDays: 27.32,
+              radiusKm: 1738,
+              diameterKm: 3475,
+              massText: '7.35 × 10²² kg',
+              densityKgm3: 3340,
+              gravityMs2: 1.62,
+              color: '#cbd5e1',
+              angleDeg: 30,
+              sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html',
+              desc: 'Earth’s only natural satellite, orbiting at an average semi-major axis of 384,400 km with a synchronous sidereal orbital period of 27.32 days.'
+            }
+          ]
+        },
+
+        // --- 4. MARS ---
+        {
+          id: 'mars',
+          name: 'Mars',
+          category: 'planet',
+          subtype: 'Outer Terrestrial Planet (Sol IV)',
+          color: '#f97316',
+          glowColor: 'rgba(249, 115, 22, 0.4)',
+          smaAU: 1.524,
+          smaKmM: 228.0,
+          periKmM: 206.7,
+          aphKmM: 249.3,
+          periodDays: 687.0,
+          orbitalVelKms: 24.1,
+          eccentricity: 0.094,
+          diameterKm: 6792,
+          massText: '0.642 × 10²⁴ kg',
+          gravityMs2: 3.7,
+          escapeVelKms: 5.0,
+          meanTempC: -65,
+          densityKgm3: 3934,
+          angleDeg: 310,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html',
+          desc: 'Fourth planet from the Sun at 1.524 AU with a 687-day orbital period. Orbits just inside the Main Asteroid Belt, orbited by two tiny captured asteroids (Phobos and Deimos).',
+          moons: [
+            {
+              id: 'phobos',
+              name: 'Phobos',
+              parentId: 'mars',
+              distKmK: 9,
+              periodDays: 0.32,
+              radiusKm: 11,
+              diameterKm: 22.2,
+              massText: '1.08 × 10¹⁶ kg',
+              densityKgm3: 1900,
+              gravityMs2: 0.0057,
+              color: '#fdba74',
+              angleDeg: 45,
+              sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html',
+              desc: 'Innermost and larger of the two Martian satellites, orbiting just 9,376 km from Mars center every 7.65 hours (0.32 days).'
+            },
+            {
+              id: 'deimos',
+              name: 'Deimos',
+              parentId: 'mars',
+              distKmK: 23,
+              periodDays: 1.26,
+              radiusKm: 6,
+              diameterKm: 12.4,
+              massText: '1.80 × 10¹⁵ kg',
+              densityKgm3: 1800,
+              gravityMs2: 0.003,
+              color: '#fed7aa',
+              angleDeg: 195,
+              sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html',
+              desc: 'Outer Martian moon orbiting at 23,460 km with an orbital period of 30.3 hours (1.26 days).'
+            }
+          ]
+        },
+
+        // --- MAIN ASTEROID BELT BODIES (2.36 AU – 3.14 AU) ---
+        {
+          id: 'vesta',
+          name: '4 Vesta',
+          category: 'dwarf',
+          subtype: 'Main-Belt Asteroid',
+          color: '#a8a29e',
+          glowColor: 'rgba(168, 162, 158, 0.3)',
+          smaAU: 2.362,
+          smaKmM: 353.0,
+          periKmM: 322.0,
+          aphKmM: 384.0,
+          periodDays: 1325.9,
+          orbitalVelKms: 19.34,
+          eccentricity: 0.089,
+          diameterKm: 525.4,
+          massText: '2.59 × 10²⁰ kg',
+          gravityMs2: 0.25,
+          escapeVelKms: 0.36,
+          meanTempC: -100,
+          densityKgm3: 3456,
+          angleDeg: 88,
+          sourceUrl: 'https://en.wikipedia.org/wiki/4_Vesta',
+          desc: 'Second-most-massive body in the Asteroid Belt (525.4 km diameter) at 2.362 AU with a differentiated basaltic crust and large south polar impact crater.',
+          moons: []
+        },
+        {
+          id: 'juno',
+          name: '3 Juno',
+          category: 'dwarf',
+          subtype: 'Main-Belt Asteroid',
+          color: '#cbd5e1',
+          glowColor: 'rgba(203, 213, 225, 0.3)',
+          smaAU: 2.671,
+          smaKmM: 399.6,
+          periKmM: 297.7,
+          aphKmM: 501.5,
+          periodDays: 1596.0,
+          orbitalVelKms: 17.9,
+          eccentricity: 0.255,
+          diameterKm: 234,
+          massText: '2.67 × 10¹⁹ kg',
+          gravityMs2: 0.12,
+          escapeVelKms: 0.18,
+          meanTempC: -110,
+          densityKgm3: 3200,
+          angleDeg: 162,
+          sourceUrl: 'https://en.wikipedia.org/wiki/List_of_instrument-resolved_minor_planets',
+          desc: 'Large silicate asteroid in the Main Belt (2.671 AU, 4.37-year orbital period) with an eccentric 0.255 orbit.',
+          moons: []
+        },
+        {
+          id: 'ceres',
+          name: '1 Ceres',
+          category: 'dwarf',
+          subtype: 'Dwarf Planet (Asteroid Belt)',
+          color: '#e879f9',
+          glowColor: 'rgba(232, 121, 249, 0.42)',
+          smaAU: 2.766,
+          smaKmM: 414.0,
+          periKmM: 381.0,
+          aphKmM: 446.0,
+          periodDays: 1680.5,
+          orbitalVelKms: 17.88,
+          eccentricity: 0.079,
+          diameterKm: 939.4,
+          massText: '9.43 × 10²⁰ kg',
+          gravityMs2: 0.28,
+          escapeVelKms: 0.51,
+          meanTempC: -105,
+          densityKgm3: 2162,
+          angleDeg: 254,
+          sourceUrl: 'https://en.wikipedia.org/wiki/Ceres_(dwarf_planet)',
+          desc: 'Largest body in the Asteroid Belt and the only dwarf planet in the inner Solar System (939.4 km diameter, 2.766 AU, 4.60-year orbit).',
+          moons: []
+        },
+        {
+          id: 'pallas',
+          name: '2 Pallas',
+          category: 'dwarf',
+          subtype: 'Main-Belt Asteroid',
+          color: '#93c5fd',
+          glowColor: 'rgba(147, 197, 253, 0.3)',
+          smaAU: 2.773,
+          smaKmM: 414.8,
+          periKmM: 319.0,
+          aphKmM: 510.0,
+          periodDays: 1680.0,
+          orbitalVelKms: 17.94,
+          eccentricity: 0.231,
+          diameterKm: 511,
+          massText: '2.04 × 10²⁰ kg',
+          gravityMs2: 0.21,
+          escapeVelKms: 0.32,
+          meanTempC: -109,
+          densityKgm3: 2920,
+          angleDeg: 18,
+          sourceUrl: 'https://www.spacereference.org/asteroid/2-pallas-a802-fa',
+          desc: 'Third-largest asteroid (511 km diameter) at 2.773 AU with a high orbital inclination of 34.8° to the ecliptic plane.',
+          moons: []
+        },
+        {
+          id: 'hygiea',
+          name: '10 Hygiea',
+          category: 'dwarf',
+          subtype: 'Outer Main-Belt Asteroid',
+          color: '#a78bfa',
+          glowColor: 'rgba(167, 139, 250, 0.3)',
+          smaAU: 3.137,
+          smaKmM: 469.3,
+          periKmM: 413.4,
+          aphKmM: 525.3,
+          periodDays: 2029.8,
+          orbitalVelKms: 16.82,
+          eccentricity: 0.119,
+          diameterKm: 407,
+          massText: '8.74 × 10¹⁹ kg',
+          gravityMs2: 0.14,
+          escapeVelKms: 0.21,
+          meanTempC: -118,
+          densityKgm3: 2060,
+          angleDeg: 295,
+          sourceUrl: 'https://www.scientificlib.com/en/Astronomy/SolarSystem/10Hygiea.html',
+          desc: 'Fourth-largest asteroid in the Main Belt (407 km diameter) orbiting near the outer edge at 3.137 AU with a 5.56-year period.',
+          moons: []
+        },
+
+        // --- 5. JUPITER (WITH 12 VERIFIED MOONS) ---
+        {
+          id: 'jupiter',
+          name: 'Jupiter',
+          category: 'planet',
+          subtype: 'Gas Giant (Sol V)',
+          color: '#f59e0b',
+          glowColor: 'rgba(245, 158, 11, 0.5)',
+          smaAU: 5.204,
+          smaKmM: 778.5,
+          periKmM: 740.6,
+          aphKmM: 816.4,
+          periodDays: 4331.0,
+          orbitalVelKms: 13.1,
+          eccentricity: 0.049,
+          diameterKm: 142984,
+          massText: '1,898 × 10²⁴ kg',
+          gravityMs2: 23.1,
+          escapeVelKms: 59.5,
+          meanTempC: -110,
+          densityKgm3: 1326,
+          angleDeg: 65,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/jupiterfact.html',
+          desc: 'Largest planet in the Solar System (142,984 km diameter, 317.8 Earth masses, 5.204 AU). Holds 95 confirmed moons, featuring the four massive Galilean satellites.',
+          moons: [
+            { id: 'metis', name: 'Metis', parentId: 'jupiter', distKmK: 128, periodDays: 0.29, radiusKm: 20, diameterKm: 40, massText: '9.56 × 10¹⁶ kg', densityKgm3: 2800, gravityMs2: 0.016, color: '#cbd5e1', angleDeg: 10, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Innermost known satellite of Jupiter (128,000 km, 0.29-day period).' },
+            { id: 'adrastea', name: 'Adrastea', parentId: 'jupiter', distKmK: 129, periodDays: 0.30, radiusKm: 10, diameterKm: 20, massText: '1.91 × 10¹⁶ kg', densityKgm3: 4500, gravityMs2: 0.008, color: '#cbd5e1', angleDeg: 55, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Shepherd moon of Jupiter’s main ring (129,000 km, 0.30-day period).' },
+            { id: 'amalthea', name: 'Amalthea', parentId: 'jupiter', distKmK: 181, periodDays: 0.50, radiusKm: 94, diameterKm: 188, massText: '7.17 × 10¹⁸ kg', densityKgm3: 1800, gravityMs2: 0.02, color: '#f87171', angleDeg: 110, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Irregular reddish inner satellite at 181,000 km (0.50-day period).' },
+            { id: 'thebe', name: 'Thebe', parentId: 'jupiter', distKmK: 222, periodDays: 0.67, radiusKm: 50, diameterKm: 100, massText: '7.77 × 10¹⁷ kg', densityKgm3: 1500, gravityMs2: 0.04, color: '#fca5a5', angleDeg: 175, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Outermost of Jupiter’s inner moon group (222,000 km, 0.67-day period).' },
+            { id: 'io', name: 'Io', parentId: 'jupiter', distKmK: 422, periodDays: 1.77, radiusKm: 1821, diameterKm: 3642, massText: '8.93 × 10²² kg', densityKgm3: 3530, gravityMs2: 1.796, color: '#facc15', angleDeg: 25, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Most volcanically active body in the Solar System (422,000 km, 1.77-day period, 1,821 km radius), driven by tidal heating.' },
+            { id: 'europa', name: 'Europa', parentId: 'jupiter', distKmK: 671, periodDays: 3.55, radiusKm: 1565, diameterKm: 3130, massText: '4.80 × 10²² kg', densityKgm3: 2990, gravityMs2: 1.315, color: '#67e8f9', angleDeg: 95, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Ice-covered Galilean moon (671,000 km, 3.55-day period, 1,565 km radius) harboring a global subsurface liquid ocean.' },
+            { id: 'ganymede', name: 'Ganymede', parentId: 'jupiter', distKmK: 1070, periodDays: 7.15, radiusKm: 2634, diameterKm: 5268, massText: '1.48 × 10²³ kg', densityKgm3: 1940, gravityMs2: 1.428, color: '#fbbf24', angleDeg: 180, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Largest moon in the Solar System (5,268 km diameter — larger than Mercury!), with its own intrinsic magnetic field.' },
+            { id: 'callisto', name: 'Callisto', parentId: 'jupiter', distKmK: 1883, periodDays: 16.69, radiusKm: 2403, diameterKm: 4806, massText: '1.08 × 10²³ kg', densityKgm3: 1850, gravityMs2: 1.235, color: '#a8a29e', angleDeg: 265, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Third-largest moon in the Solar System (2,403 km radius, 1,883,000 km, 16.69-day period), heavily cratered and ancient.' },
+            { id: 'himalia', name: 'Himalia', parentId: 'jupiter', distKmK: 11480, periodDays: 250.57, radiusKm: 93, diameterKm: 186, massText: '9.56 × 10¹⁸ kg', densityKgm3: 2800, gravityMs2: 0.062, color: '#94a3b8', angleDeg: 40, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Largest irregular prograde satellite of Jupiter (11.48M km, 250.57-day period).' },
+            { id: 'elara', name: 'Elara', parentId: 'jupiter', distKmK: 11737, periodDays: 259.65, radiusKm: 38, diameterKm: 76, massText: '7.77 × 10¹⁷ kg', densityKgm3: 3300, gravityMs2: 0.03, color: '#94a3b8', angleDeg: 130, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Outer prograde satellite in the Himalia group (11.74M km, 259.65-day period).' },
+            { id: 'pasiphae', name: 'Pasiphae (Retrograde)', parentId: 'jupiter', distKmK: 23500, periodDays: -735.0, radiusKm: 25, diameterKm: 50, massText: '1.91 × 10¹⁷ kg', densityKgm3: 2900, gravityMs2: 0.02, color: '#f87171', angleDeg: 220, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Distant retrograde satellite at 23.50M km with a 735-day retrograde orbit.' },
+            { id: 'sinope', name: 'Sinope (Retrograde)', parentId: 'jupiter', distKmK: 23700, periodDays: -758.0, radiusKm: 18, diameterKm: 36, massText: '7.77 × 10¹⁶ kg', densityKgm3: 3100, gravityMs2: 0.015, color: '#f87171', angleDeg: 315, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Outermost modeled Jovian satellite at 23.70M km (-758-day retrograde period).' }
+          ]
+        },
+
+        // --- 6. SATURN (WITH 13 VERIFIED MOONS) ---
+        {
+          id: 'saturn',
+          name: 'Saturn',
+          category: 'planet',
+          subtype: 'Ringed Gas Giant (Sol VI)',
+          color: '#eab308',
+          glowColor: 'rgba(234, 179, 8, 0.45)',
+          hasRings: true,
+          smaAU: 9.572,
+          smaKmM: 1432.0,
+          periKmM: 1357.6,
+          aphKmM: 1506.5,
+          periodDays: 10747.0,
+          orbitalVelKms: 9.7,
+          eccentricity: 0.052,
+          diameterKm: 120536,
+          massText: '568 × 10²⁴ kg',
+          gravityMs2: 9.0,
+          escapeVelKms: 35.5,
+          meanTempC: -140,
+          densityKgm3: 687,
+          angleDeg: 148,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/',
+          desc: 'Second-largest planet (120,536 km diameter, 9.572 AU, 29.4-year period), famous for its extensive ring system and 274 confirmed moons.',
+          moons: [
+            { id: 'pan', name: 'Pan', parentId: 'saturn', distKmK: 134, periodDays: 0.58, radiusKm: 10, diameterKm: 20, massText: '4.95 × 10¹⁵ kg', densityKgm3: 420, gravityMs2: 0.001, color: '#fef08a', angleDeg: 15, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Shepherd moon orbiting inside the Encke Gap of Saturn’s A Ring (134,000 km, 0.58-day period).' },
+            { id: 'prometheus', name: 'Prometheus', parentId: 'saturn', distKmK: 139, periodDays: 0.61, radiusKm: 46, diameterKm: 92, massText: '2.70 × 10¹⁷ kg', densityKgm3: 700, gravityMs2: 0.009, color: '#fde047', angleDeg: 60, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Inner shepherd satellite of the narrow F Ring (139,000 km, 0.61-day period).' },
+            { id: 'pandora', name: 'Pandora', parentId: 'saturn', distKmK: 142, periodDays: 0.63, radiusKm: 42, diameterKm: 84, massText: '2.20 × 10¹⁷ kg', densityKgm3: 700, gravityMs2: 0.006, color: '#fde047', angleDeg: 105, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Outer companion shepherd moon of the F Ring (142,000 km, 0.63-day period).' },
+            { id: 'janus', name: 'Janus (Co-orbital)', parentId: 'saturn', distKmK: 151, periodDays: 0.69, radiusKm: 89, diameterKm: 178, massText: '1.98 × 10¹⁸ kg', densityKgm3: 650, gravityMs2: 0.016, color: '#cbd5e1', angleDeg: 150, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Co-orbital moon swapping orbits with Epimetheus every four years (151,000 km, 0.69-day period).' },
+            { id: 'mimas', name: 'Mimas', parentId: 'saturn', distKmK: 186, periodDays: 0.94, radiusKm: 199, diameterKm: 398, massText: '3.75 × 10¹⁹ kg', densityKgm3: 1140, gravityMs2: 0.064, color: '#94a3b8', angleDeg: 195, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Heavily cratered moon (186,000 km, 0.94-day period, 199 km radius) bearing the 130-km Herschel crater.' },
+            { id: 'enceladus', name: 'Enceladus', parentId: 'saturn', distKmK: 238, periodDays: 1.37, radiusKm: 249, diameterKm: 498, massText: '7.30 × 10¹⁹ kg', densityKgm3: 1120, gravityMs2: 0.113, color: '#67e8f9', angleDeg: 235, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Active ice moon (238,000 km, 1.37-day period) venting water-ice cryovolcanic plumes from a subsurface ocean.' },
+            { id: 'tethys', name: 'Tethys', parentId: 'saturn', distKmK: 295, periodDays: 1.89, radiusKm: 530, diameterKm: 1060, massText: '6.22 × 10²⁰ kg', densityKgm3: 1000, gravityMs2: 0.145, color: '#e2e8f0', angleDeg: 270, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Icy moon dominated by the massive Odysseus impact basin (295,000 km, 1.89-day period, 530 km radius).' },
+            { id: 'dione', name: 'Dione', parentId: 'saturn', distKmK: 377, periodDays: 2.74, radiusKm: 560, diameterKm: 1120, massText: '1.05 × 10²¹ kg', densityKgm3: 1440, gravityMs2: 0.232, color: '#cbd5e1', angleDeg: 305, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Dense icy moon with bright tectonic ice cliffs (377,000 km, 2.74-day period, 560 km radius).' },
+            { id: 'rhea', name: 'Rhea', parentId: 'saturn', distKmK: 527, periodDays: 4.52, radiusKm: 764, diameterKm: 1528, massText: '2.31 × 10²¹ kg', densityKgm3: 1240, gravityMs2: 0.264, color: '#94a3b8', angleDeg: 340, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Second-largest moon of Saturn (527,000 km, 4.52-day period, 764 km radius / 1,528 km diameter).' },
+            { id: 'titan', name: 'Titan', parentId: 'saturn', distKmK: 1222, periodDays: 15.95, radiusKm: 2575, diameterKm: 5150, massText: '1.35 × 10²³ kg', densityKgm3: 1880, gravityMs2: 1.352, color: '#f59e0b', angleDeg: 45, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Second-largest moon in the Solar System (5,150 km diameter — larger than Mercury!) with a dense nitrogen atmosphere and liquid methane lakes.' },
+            { id: 'hyperion', name: 'Hyperion', parentId: 'saturn', distKmK: 1481, periodDays: 21.28, radiusKm: 143, diameterKm: 286, massText: '1.77 × 10¹⁹ kg', densityKgm3: 1400, gravityMs2: 0.02, color: '#d6d3d1', angleDeg: 118, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Sponge-like, chaotically rotating moon at 1,481,000 km (21.28-day period, 143 km radius).' },
+            { id: 'iapetus', name: 'Iapetus', parentId: 'saturn', distKmK: 3561, periodDays: 79.33, radiusKm: 718, diameterKm: 1436, massText: '1.59 × 10²¹ kg', densityKgm3: 1020, gravityMs2: 0.223, color: '#e2e8f0', angleDeg: 205, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Two-toned moon at 3,561,000 km (79.33-day period, 718 km radius) with a 20-km-high equatorial mountain ridge.' },
+            { id: 'phoebe', name: 'Phoebe (Retrograde)', parentId: 'saturn', distKmK: 12952, periodDays: -550.48, radiusKm: 110, diameterKm: 220, massText: '4.00 × 10¹⁸ kg', densityKgm3: 700, gravityMs2: 0.049, color: '#f87171', angleDeg: 295, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Captured Kuiper belt object in a distant 12,952,000 km retrograde orbit (-550.48-day period).' }
+          ]
+        },
+
+        // --- 7. URANUS (WITH 10 VERIFIED MOONS) ---
+        {
+          id: 'uranus',
+          name: 'Uranus',
+          category: 'planet',
+          subtype: 'Ice Giant (Sol VII)',
+          color: '#22d3ee',
+          glowColor: 'rgba(34, 211, 238, 0.45)',
+          hasRings: true,
+          smaAU: 19.165,
+          smaKmM: 2867.0,
+          periKmM: 2732.7,
+          aphKmM: 3001.4,
+          periodDays: 30589.0,
+          orbitalVelKms: 6.8,
+          eccentricity: 0.047,
+          diameterKm: 51118,
+          massText: '86.8 × 10²⁴ kg',
+          gravityMs2: 8.7,
+          escapeVelKms: 21.3,
+          meanTempC: -195,
+          densityKgm3: 1270,
+          angleDeg: 222,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html',
+          desc: 'Tilted ice giant (97.8° axial tilt, 19.165 AU, 83.75-year orbital period). Holds 28 confirmed moons and a faint ring system.',
+          moons: [
+            { id: 'cordelia', name: 'Cordelia', parentId: 'uranus', distKmK: 50, periodDays: 0.34, radiusKm: 13, diameterKm: 26, massText: '4.4 × 10¹⁶ kg', densityKgm3: 1300, gravityMs2: 0.005, color: '#a5f3fc', angleDeg: 20, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Innermost known moon of Uranus (50,000 km, 0.34-day period).' },
+            { id: 'portia', name: 'Portia', parentId: 'uranus', distKmK: 66, periodDays: 0.51, radiusKm: 55, diameterKm: 110, massText: '1.7 × 10¹⁸ kg', densityKgm3: 1300, gravityMs2: 0.02, color: '#a5f3fc', angleDeg: 65, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Inner satellite at 66,000 km (0.51-day period, 55 km radius).' },
+            { id: 'puck', name: 'Puck', parentId: 'uranus', distKmK: 86, periodDays: 0.76, radiusKm: 77, diameterKm: 154, massText: '2.9 × 10¹⁸ kg', densityKgm3: 1300, gravityMs2: 0.028, color: '#67e8f9', angleDeg: 115, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Largest inner moon of Uranus (86,000 km, 0.76-day period, 77 km radius).' },
+            { id: 'miranda', name: 'Miranda', parentId: 'uranus', distKmK: 130, periodDays: 1.41, radiusKm: 236, diameterKm: 472, massText: '6.59 × 10¹⁹ kg', densityKgm3: 1200, gravityMs2: 0.079, color: '#38bdf8', angleDeg: 160, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Innermost major moon of Uranus (130,000 km, 1.41-day period) featuring Verona Rupes, a 20-km sheer cliff.' },
+            { id: 'ariel', name: 'Ariel', parentId: 'uranus', distKmK: 191, periodDays: 2.52, radiusKm: 581, diameterKm: 1162, massText: '1.35 × 10²¹ kg', densityKgm3: 1670, gravityMs2: 0.269, color: '#67e8f9', angleDeg: 205, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Brightest major moon of Uranus (191,000 km, 2.52-day period, 581 km radius).' },
+            { id: 'umbriel', name: 'Umbriel', parentId: 'uranus', distKmK: 266, periodDays: 4.14, radiusKm: 585, diameterKm: 1170, massText: '1.17 × 10²¹ kg', densityKgm3: 1400, gravityMs2: 0.23, color: '#64748b', angleDeg: 250, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Darkest major moon of Uranus (266,000 km, 4.14-day period, 585 km radius).' },
+            { id: 'titania', name: 'Titania', parentId: 'uranus', distKmK: 436, periodDays: 8.71, radiusKm: 789, diameterKm: 1578, massText: '3.53 × 10²¹ kg', densityKgm3: 1710, gravityMs2: 0.379, color: '#22d3ee', angleDeg: 295, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Largest moon of Uranus (436,000 km, 8.71-day period, 789 km radius / 1,578 km diameter).' },
+            { id: 'oberon', name: 'Oberon', parentId: 'uranus', distKmK: 583, periodDays: 13.46, radiusKm: 761, diameterKm: 1522, massText: '3.01 × 10²¹ kg', densityKgm3: 1630, gravityMs2: 0.346, color: '#94a3b8', angleDeg: 335, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Outermost major moon of Uranus (583,000 km, 13.46-day period, 761 km radius).' },
+            { id: 'caliban', name: 'Caliban (Retrograde)', parentId: 'uranus', distKmK: 7169, periodDays: -580.0, radiusKm: 40, diameterKm: 80, massText: '2.5 × 10¹⁷ kg', densityKgm3: 1500, gravityMs2: 0.01, color: '#f87171', angleDeg: 85, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Distant retrograde satellite at 7.17M km (-580-day period, 40 km radius).' },
+            { id: 'sycorax', name: 'Sycorax (Retrograde)', parentId: 'uranus', distKmK: 12213, periodDays: -1289.0, radiusKm: 80, diameterKm: 160, massText: '2.3 × 10¹⁸ kg', densityKgm3: 1500, gravityMs2: 0.025, color: '#f87171', angleDeg: 190, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Largest irregular retrograde moon of Uranus (12.21M km, -1,289-day period, 80 km radius).' }
+          ]
+        },
+
+        // --- 8. NEPTUNE (WITH 8 VERIFIED MOONS) ---
+        {
+          id: 'neptune',
+          name: 'Neptune',
+          category: 'planet',
+          subtype: 'Ice Giant (Sol VIII)',
+          color: '#3b82f6',
+          glowColor: 'rgba(59, 130, 246, 0.5)',
+          smaAU: 30.181,
+          smaKmM: 4515.0,
+          periKmM: 4471.1,
+          aphKmM: 4558.9,
+          periodDays: 59800.0,
+          orbitalVelKms: 5.4,
+          eccentricity: 0.010,
+          diameterKm: 49528,
+          massText: '102 × 10²⁴ kg',
+          gravityMs2: 11.0,
+          escapeVelKms: 23.5,
+          meanTempC: -200,
+          densityKgm3: 1638,
+          angleDeg: 332,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html',
+          desc: 'Eighth and most distant major planet in the Solar System (30.181 AU, 163.7-year orbit). Anchored by the massive retrograde captured world Triton.',
+          moons: [
+            { id: 'naiad', name: 'Naiad', parentId: 'neptune', distKmK: 48, periodDays: 0.29, radiusKm: 29, diameterKm: 58, massText: '1.9 × 10¹⁷ kg', densityKgm3: 800, gravityMs2: 0.008, color: '#93c5fd', angleDeg: 12, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Innermost satellite of Neptune (48,000 km, 0.29-day period).' },
+            { id: 'thalassa', name: 'Thalassa', parentId: 'neptune', distKmK: 50, periodDays: 0.31, radiusKm: 40, diameterKm: 80, massText: '3.5 × 10¹⁷ kg', densityKgm3: 1200, gravityMs2: 0.012, color: '#93c5fd', angleDeg: 64, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Second-innermost moon of Neptune (50,000 km, 0.31-day period).' },
+            { id: 'despina', name: 'Despina', parentId: 'neptune', distKmK: 53, periodDays: 0.33, radiusKm: 74, diameterKm: 148, massText: '2.1 × 10¹⁸ kg', densityKgm3: 1200, gravityMs2: 0.023, color: '#93c5fd', angleDeg: 112, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Inner shepherd moon at 53,000 km (0.33-day period, 74 km radius).' },
+            { id: 'galatea', name: 'Galatea', parentId: 'neptune', distKmK: 62, periodDays: 0.43, radiusKm: 79, diameterKm: 158, massText: '2.1 × 10¹⁸ kg', densityKgm3: 750, gravityMs2: 0.018, color: '#93c5fd', angleDeg: 168, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Shepherd moon of Neptune’s Adams ring arcs (62,000 km, 0.43-day period).' },
+            { id: 'larissa', name: 'Larissa', parentId: 'neptune', distKmK: 74, periodDays: 0.55, radiusKm: 96, diameterKm: 192, massText: '4.2 × 10¹⁸ kg', densityKgm3: 1200, gravityMs2: 0.03, color: '#60a5fa', angleDeg: 215, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Inner irregular satellite of Neptune (74,000 km, 0.55-day period, 96 km radius).' },
+            { id: 'proteus', name: 'Proteus', parentId: 'neptune', distKmK: 118, periodDays: 1.12, radiusKm: 209, diameterKm: 418, massText: '4.4 × 10¹⁹ kg', densityKgm3: 1300, gravityMs2: 0.07, color: '#60a5fa', angleDeg: 268, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Second-largest Neptunian moon and largest irregular satellite (118,000 km, 1.12-day period, 418 km diameter).' },
+            { id: 'triton', name: 'Triton (Retrograde)', parentId: 'neptune', distKmK: 355, periodDays: -5.88, radiusKm: 1353, diameterKm: 2706, massText: '2.15 × 10²² kg', densityKgm3: 2050, gravityMs2: 0.779, color: '#38bdf8', angleDeg: 315, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Seventh-largest moon in the Solar System (2,706 km diameter — larger than Pluto!) in a synchronous retrograde orbit at 355,000 km with active nitrogen geysers.' },
+            { id: 'nereid', name: 'Nereid', parentId: 'neptune', distKmK: 5513, periodDays: 360.13, radiusKm: 170, diameterKm: 340, massText: '3.1 × 10¹⁹ kg', densityKgm3: 1500, gravityMs2: 0.07, color: '#93c5fd', angleDeg: 85, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Outer Neptunian moon at 5,513,000 km with an extraordinarily eccentric (e = 0.75) 360.13-day orbit.' }
+          ]
+        },
+
+        // --- KUIPER BELT & SCATTERED DISC DWARF PLANETS (39.5 AU – 67.7 AU) ---
+        {
+          id: 'pluto',
+          name: '134340 Pluto',
+          category: 'dwarf',
+          subtype: 'Kuiper Belt Binary Dwarf Planet',
+          color: '#fca5a5',
+          glowColor: 'rgba(252, 165, 165, 0.4)',
+          smaAU: 39.482,
+          smaKmM: 5906.4,
+          periKmM: 4436.8,
+          aphKmM: 7375.9,
+          periodDays: 90560.0,
+          orbitalVelKms: 4.7,
+          eccentricity: 0.244,
+          diameterKm: 2376,
+          massText: '0.0130 × 10²⁴ kg',
+          gravityMs2: 0.7,
+          escapeVelKms: 1.3,
+          meanTempC: -225,
+          densityKgm3: 1850,
+          angleDeg: 112,
+          sourceUrl: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/',
+          desc: 'Largest Kuiper Belt dwarf planet by diameter (2,376 km, 39.482 AU, 247.9-year orbital period). Mutually tidally locked with Charon, orbited by four small circumbinary moons.',
+          moons: [
+            { id: 'charon', name: 'Charon', parentId: 'pluto', distKmK: 20, periodDays: 6.39, radiusKm: 586, diameterKm: 1186, massText: '1.90 × 10²¹ kg', densityKgm3: 2240, gravityMs2: 0.288, color: '#cbd5e1', angleDeg: 40, sourceUrl: 'https://pages.uoregon.edu/jimbrau/astr121/Notes/SS/moons.html', desc: 'Binary companion of Pluto (19,591 km semi-major axis, 6.39-day synchronous period, 1,186 km diameter).' },
+            { id: 'styx', name: 'Styx', parentId: 'pluto', distKmK: 42.4, periodDays: 20.16, radiusKm: 3.5, diameterKm: 7, massText: '7.5 × 10¹⁵ kg', densityKgm3: 1500, gravityMs2: 0.002, color: '#94a3b8', angleDeg: 110, sourceUrl: 'https://www.planetary.org/articles/dps15-1110-small-moons', desc: 'Innermost circumbinary moon of the Pluto-Charon system (42,393 km, 20.16-day period).' },
+            { id: 'nix', name: 'Nix', parentId: 'pluto', distKmK: 48.7, periodDays: 24.86, radiusKm: 21, diameterKm: 42, massText: '4.5 × 10¹⁶ kg', densityKgm3: 1500, gravityMs2: 0.006, color: '#e2e8f0', angleDeg: 185, sourceUrl: 'https://en.wikipedia.org/wiki/Nix_(moon)', desc: 'Circumbinary moon at 48,694 km from the barycenter (24.86-day period, 42 km diameter).' },
+            { id: 'kerberos', name: 'Kerberos', parentId: 'pluto', distKmK: 57.8, periodDays: 32.17, radiusKm: 6, diameterKm: 12, massText: '1.65 × 10¹⁶ kg', densityKgm3: 1500, gravityMs2: 0.003, color: '#94a3b8', angleDeg: 255, sourceUrl: 'https://en.wikipedia.org/wiki/Kerberos_(moon)', desc: 'Double-lobed satellite at 57,783 km from the Plutonian barycenter (32.17-day period).' },
+            { id: 'hydra', name: 'Hydra', parentId: 'pluto', distKmK: 64.7, periodDays: 38.20, radiusKm: 27.5, diameterKm: 55, massText: '4.8 × 10¹⁶ kg', densityKgm3: 1500, gravityMs2: 0.008, color: '#cbd5e1', angleDeg: 320, sourceUrl: 'https://en.wikipedia.org/wiki/Hydra_(moon)', desc: 'Outermost moon of Pluto at 64,721 km semi-major axis (38.20-day orbital period, 55 km diameter).' }
+          ]
+        },
+        {
+          id: 'haumea',
+          name: '136108 Haumea',
+          category: 'dwarf',
+          subtype: 'Triaxial Dwarf Planet (Kuiper Belt)',
+          color: '#e0f2fe',
+          glowColor: 'rgba(224, 242, 254, 0.35)',
+          hasRings: true,
+          smaAU: 43.116,
+          smaKmM: 6450.1,
+          periKmM: 5134.0,
+          aphKmM: 7698.0,
+          periodDays: 103000.0,
+          orbitalVelKms: 4.53,
+          eccentricity: 0.196,
+          diameterKm: 1740,
+          massText: '4.006 × 10²¹ kg',
+          gravityMs2: 0.40,
+          escapeVelKms: 0.81,
+          meanTempC: -241,
+          densityKgm3: 2018,
+          angleDeg: 184,
+          sourceUrl: 'https://www.spacereference.org/asteroid/136108-haumea-2003-el61',
+          desc: 'Rapidly rotating triaxial ellipsoid dwarf planet (2,322 km longest axis, 3.92-hour rotation period) at 43.116 AU, possessing a ring and two icy moons.',
+          moons: [
+            { id: 'namaka', name: 'Namaka', parentId: 'haumea', distKmK: 25.7, periodDays: 18.28, radiusKm: 85, diameterKm: 170, massText: '1.79 × 10¹⁸ kg', densityKgm3: 1000, gravityMs2: 0.015, color: '#bae6fd', angleDeg: 75, sourceUrl: 'https://www.johnstonsarchive.net/astro/astmoons/am-136108.html', desc: 'Inner moon of Haumea orbiting at 25,657 km every 18.28 days.' },
+            { id: 'hiiaka', name: 'Hiʻiaka', parentId: 'haumea', distKmK: 49.9, periodDays: 49.46, radiusKm: 185, diameterKm: 370, massText: '1.79 × 10¹⁹ kg', densityKgm3: 640, gravityMs2: 0.035, color: '#7dd3fc', angleDeg: 215, sourceUrl: 'https://en.wikipedia.org/wiki/Hi%CA%BBiaka_(moon)', desc: 'Outer, larger moon of Haumea (49,880 km semi-major axis, 49.46-day period, 370 km diameter).' }
+          ]
+        },
+        {
+          id: 'makemake',
+          name: '136472 Makemake',
+          category: 'dwarf',
+          subtype: 'Dwarf Planet (Kuiper Belt)',
+          color: '#fb923c',
+          glowColor: 'rgba(251, 146, 60, 0.35)',
+          smaAU: 45.790,
+          smaKmM: 6850.0,
+          periKmM: 5760.0,
+          aphKmM: 7940.0,
+          periodDays: 111400.0,
+          orbitalVelKms: 4.41,
+          eccentricity: 0.159,
+          diameterKm: 1430,
+          massText: '3.1 × 10²¹ kg',
+          gravityMs2: 0.5,
+          escapeVelKms: 0.74,
+          meanTempC: -243,
+          densityKgm3: 1700,
+          angleDeg: 245,
+          sourceUrl: 'https://www.space.com/12692-dwarf-planets-solar-system-tour.html',
+          desc: 'Second-brightest Kuiper Belt object after Pluto (1,430 km diameter, 45.79 AU, 305-year orbit) with an extremely cold, methane-coated surface.',
+          moons: []
+        },
+        {
+          id: 'eris',
+          name: '136199 Eris',
+          category: 'dwarf',
+          subtype: 'Scattered Disc Dwarf Planet (Outer Rim)',
+          color: '#f1f5f9',
+          glowColor: 'rgba(241, 245, 249, 0.45)',
+          smaAU: 67.690,
+          smaKmM: 10126.0,
+          periKmM: 5700.0,
+          aphKmM: 14584.0,
+          periodDays: 204800.0,
+          orbitalVelKms: 3.4,
+          eccentricity: 0.440,
+          diameterKm: 2326,
+          massText: '1.638 × 10²² kg',
+          gravityMs2: 0.82,
+          escapeVelKms: 1.38,
+          meanTempC: -243,
+          densityKgm3: 2520,
+          angleDeg: 28,
+          sourceUrl: 'https://en.wikipedia.org/wiki/Eris_(dwarf_planet)',
+          desc: 'Most massive known dwarf planet in the Solar System (2,326 km diameter, 27% more massive than Pluto). Orbiting in the Scattered Disc at 67.69 AU with an aphelion of 97.49 AU (14.58 billion km from Sol!).',
+          moons: [
+            { id: 'dysnomia', name: 'Dysnomia', parentId: 'eris', distKmK: 37.3, periodDays: 15.79, radiusKm: 307.5, diameterKm: 615, massText: '1.4 × 10²⁰ kg', densityKgm3: 700, gravityMs2: 0.045, color: '#94a3b8', angleDeg: 140, sourceUrl: 'https://en.wikipedia.org/wiki/Dysnomia_(moon)', desc: 'Second-largest known moon of a dwarf planet (615 km diameter / 307.5 km radius) orbiting Eris at 37,273 km every 15.79 days.' }
+          ]
+        }
+      ];
+
+      // =========================================================================
+      // RAW MATERIAL ACCESSIBILITY SYSTEM (0% Non-Accessible to 100% Fully Accessible)
+      // =========================================================================
+      const RAW_MATERIALS = [
+        { key: 'ferric', name: 'Ferric & Titanium Ore', short: 'Fe/Ti', desc: 'Structural alloys & mecha frame armor' },
+        { key: 'silicates', name: 'Silicates & Rare Earths', short: 'Si/RE', desc: 'Optics, sensors & avionics substrates' },
+        { key: 'volatiles', name: 'Water Ice & Volatiles', short: 'H2O', desc: 'Life support & electrolysis reaction mass' },
+        { key: 'he3', name: 'Helium-3 (³He)', short: 'He-3', desc: 'Aneutronic fusion fuel for reactors' },
+        { key: 'deuterium', name: 'Deuterium / Hydrogen', short: 'D2/H', desc: 'High-ISP thruster propellant' },
+        { key: 'actinides', name: 'Fissile Actinides', short: 'U/Th', desc: 'Heavy reactor cores & industrial power' }
+      ];
+
+      // Explicit scientifically grounded accessibility profiles (0-100%)
+      const RESOURCE_PROFILES = {
+        sol:       { ferric: 0,  silicates: 0,  volatiles: 0,  he3: 0,  deuterium: 0,  actinides: 0,  note: 'Stellar photosphere (5,499 °C, 28 G): 0% mining accessibility.' },
+        mercury:   { ferric: 88, silicates: 82, volatiles: 12, he3: 34, deuterium: 8,  actinides: 52, note: 'High metal core density & low gravity (0.38 G); polar craters hold trace ice.' },
+        venus:     { ferric: 14, silicates: 16, volatiles: 4,  he3: 8,  deuterium: 12, actinides: 10, note: '92-bar crushing atmosphere & 464 °C heat severely restrict surface extraction.' },
+        earth:     { ferric: 62, silicates: 68, volatiles: 85, he3: 15, deuterium: 64, actinides: 48, note: 'Rich biosphere & crust, but 1.00 G orbital launch well limits off-world export.' },
+        moon:      { ferric: 84, silicates: 88, volatiles: 32, he3: 68, deuterium: 18, actinides: 44, note: '0.16 G gravity well & solar-wind implanted regolith ³He make extraction highly accessible.' },
+        mars:      { ferric: 78, silicates: 74, volatiles: 62, he3: 12, deuterium: 36, actinides: 46, note: '0.38 G gravity, iron-oxide crust, and accessible polar/subsurface water ice.' },
+        phobos:    { ferric: 92, silicates: 88, volatiles: 38, he3: 24, deuterium: 22, actinides: 32, note: 'Micro-gravity (0.0006 G) allows direct zero-G strip-mining with minimal delta-v.' },
+        deimos:    { ferric: 90, silicates: 86, volatiles: 42, he3: 22, deuterium: 25, actinides: 30, note: 'Micro-gravity outer Martian satellite; effortless orbital ore transfer.' },
+        vesta:     { ferric: 96, silicates: 90, volatiles: 18, he3: 14, deuterium: 10, actinides: 58, note: 'Differentiated protoplanet with exposed iron-nickel mantle & zero atmosphere.' },
+        juno:      { ferric: 91, silicates: 94, volatiles: 22, he3: 16, deuterium: 14, actinides: 45, note: 'S-type silicate/metallic asteroid; 0.01 G surface allows full-scale quarry rigs.' },
+        ceres:     { ferric: 74, silicates: 78, volatiles: 92, he3: 20, deuterium: 68, actinides: 40, note: '0.03 G dwarf planet with massive subsurface water-ice mantle and clay salts.' },
+        pallas:    { ferric: 86, silicates: 88, volatiles: 48, he3: 15, deuterium: 32, actinides: 42, note: 'High-inclination B-type asteroid; low-G silicate & hydrated mineral extraction.' },
+        hygiea:    { ferric: 72, silicates: 80, volatiles: 86, he3: 18, deuterium: 60, actinides: 34, note: 'Carbonaceous C-type body rich in hydrated clays and accessible volatiles.' },
+        jupiter:   { ferric: 0,  silicates: 0,  volatiles: 15, he3: 82, deuterium: 88, actinides: 0,  note: 'Gas giant (2.36 G, deep gravity well): 0% solid mining; atmospheric ³He skimming only.' },
+        io:        { ferric: 74, silicates: 86, volatiles: 0,  he3: 8,  deuterium: 4,  actinides: 64, note: 'Tidal volcanism exposes sulfur/silicate crust; intense Jovian radiation lowers access.' },
+        europa:    { ferric: 38, silicates: 42, volatiles: 94, he3: 16, deuterium: 78, actinides: 18, note: 'Global ice shell (0.13 G) makes water-ice & deuterium highly accessible; rocky core buried.' },
+        ganymede:  { ferric: 52, silicates: 56, volatiles: 90, he3: 22, deuterium: 74, actinides: 26, note: 'Intrinsic magnetosphere shields surface operations; vast icy mantle over silicate core.' },
+        callisto:  { ferric: 58, silicates: 64, volatiles: 92, he3: 26, deuterium: 76, actinides: 30, note: 'Orbits outside Jupiter’s intense radiation belt; premier outer-system cryo-mining base.' },
+        saturn:    { ferric: 0,  silicates: 0,  volatiles: 22, he3: 94, deuterium: 96, actinides: 0,  note: 'Low-gravity gas giant (0.92 G): premier Solar System atmospheric Helium-3 skimming.' },
+        enceladus: { ferric: 28, silicates: 34, volatiles: 98, he3: 18, deuterium: 86, actinides: 14, note: 'Cryovolcanic plumes eject pure subsurface ocean water directly into low-G orbit.' },
+        titan:     { ferric: 32, silicates: 38, volatiles: 88, he3: 28, deuterium: 84, actinides: 16, note: '1.4-bar N2/CH4 atmosphere & hydrocarbon seas; easy atmospheric & cryo-fuel harvesting.' },
+        uranus:    { ferric: 0,  silicates: 0,  volatiles: 28, he3: 90, deuterium: 92, actinides: 0,  note: 'Ice giant (0.89 G): high atmospheric ³He and deuterium skimming accessibility.' },
+        neptune:   { ferric: 0,  silicates: 0,  volatiles: 24, he3: 84, deuterium: 88, actinides: 0,  note: 'Supersonic winds & 1.12 G slightly reduce atmospheric skimming efficiency.' },
+        triton:    { ferric: 46, silicates: 52, volatiles: 92, he3: 20, deuterium: 76, actinides: 24, note: 'Nitrogen-ice geysers & low 0.08 G surface gravity at 30.2 AU.' },
+        pluto:     { ferric: 44, silicates: 48, volatiles: 90, he3: 18, deuterium: 72, actinides: 22, note: '0.07 G Kuiper dwarf planet with vast nitrogen/methane glaciers.' },
+        charon:    { ferric: 48, silicates: 54, volatiles: 91, he3: 20, deuterium: 74, actinides: 24, note: '0.03 G binary moon; water-ice crust with minimal escape velocity.' },
+        haumea:    { ferric: 50, silicates: 56, volatiles: 93, he3: 16, deuterium: 70, actinides: 20, note: 'Rapid 3.92h spin lowers equatorial effective gravity for crystalline ice extraction.' },
+        makemake:  { ferric: 40, silicates: 46, volatiles: 89, he3: 18, deuterium: 72, actinides: 18, note: 'Frozen methane-ethane crust in low-gravity Kuiper Belt.' },
+        eris:      { ferric: 56, silicates: 62, volatiles: 88, he3: 22, deuterium: 74, actinides: 28, note: 'Dense rocky-ice Scattered Disc dwarf planet (0.08 G) at 67.7 AU.' },
+        dysnomia:  { ferric: 42, silicates: 48, volatiles: 92, he3: 18, deuterium: 70, actinides: 16, note: 'Low-gravity icy satellite of Eris on the outer rim.' }
+      };
+
+      function buildDefaultMoonResources(m, parent) {
+        if (RESOURCE_PROFILES[m.id]) return RESOURCE_PROFILES[m.id];
+        const isRetro = m.periodDays < 0;
+        const isTiny = (m.radiusKm || 50) < 150;
+        const isGasParent = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(parent.id);
+        // Tiny/irregular/retrograde outer moons are captured rocky-icy bodies with near-zero gravity
+        if (isTiny || isRetro) {
+          return {
+            ferric: isRetro ? 76 : 64,
+            silicates: isRetro ? 80 : 68,
+            volatiles: isGasParent ? 86 : 84,
+            he3: 22,
+            deuterium: 62,
+            actinides: isRetro ? 36 : 24,
+            note: `Low-gravity ${isRetro ? 'retrograde captured' : 'inner'} satellite (${m.radiusKm} km radius): minimal escape velocity grants high extraction access.`
+          };
+        }
+        // Medium icy moons (Tethys, Dione, Rhea, Iapetus, Ariel, Umbriel, Titania, Oberon, Miranda)
+        return {
+          ferric: 44,
+          silicates: 48,
+          volatiles: 92,
+          he3: 18,
+          deuterium: 76,
+          actinides: 20,
+          note: `Low-gravity icy world (${m.radiusKm} km radius): highly accessible water-ice & deuterium crust.`
+        };
+      }
+
+      // Fast ID lookup map + attach resources to every body
+      const BODY_MAP = {};
+      const ALL_BODIES = [];
+      CELESTIAL_BODIES.forEach((b) => {
+        b.resources = RESOURCE_PROFILES[b.id] || { ferric: 50, silicates: 50, volatiles: 50, he3: 20, deuterium: 40, actinides: 25, note: 'Standard survey profile.' };
+        BODY_MAP[b.id] = b;
+        ALL_BODIES.push(b);
+        if (b.moons) {
+          b.moons.forEach((m) => {
+            m.category = 'moon';
+            m.subtype = `Natural Satellite of ${b.name} (${m.periodDays < 0 ? 'Retrograde' : 'Prograde'})`;
+            m.resources = buildDefaultMoonResources(m, b);
+            BODY_MAP[m.id] = m;
+            ALL_BODIES.push(m);
+          });
+        }
+      });
+
+      // =========================================================================
+      // 2. STATE & CAMERA MODEL
+      // =========================================================================
+      // Catalog of items that can be produced by Qualified Workers (HoI4-style production lines)
+      const PRODUCTION_CATALOG = {
+        generators: {
+          key: 'generators',
+          name: 'Generators',
+          type: 'good', // Stored in colony goods stockpile
+          unitLabel: 'units',
+          outputPer100M: 10.0, // 10 units / month per 100M Qualified Workers
+          costs: { ferric: 2.0, silicates: 1.5, he3: 0.5 }
+        },
+        solar_panels: {
+          key: 'solar_panels',
+          name: 'Solar Panels',
+          type: 'good',
+          unitLabel: 'units',
+          outputPer100M: 20.0, // 20 units / month per 100M Qualified Workers
+          costs: { silicates: 2.0, ferric: 0.5 }
+        },
+        weapons: {
+          key: 'weapons',
+          name: 'Weapons',
+          type: 'good',
+          unitLabel: 'units',
+          outputPer100M: 15.0, // 15 units / month per 100M Qualified Workers
+          costs: { ferric: 2.0, silicates: 1.0, actinides: 0.5 }
+        },
+        civ_infra: {
+          key: 'civ_infra',
+          name: 'Civilian Infrastructure',
+          type: 'infra', // Automatically added to colony civInfraPct (no stockpile)
+          unitLabel: '%',
+          outputPer100M: 0.1, // +0.1% / month per 100M Qualified Workers (10x slower)
+          costs: { ferric: 10.0, silicates: 10.0, volatiles: 5.0 }
+        },
+        mine_infra: {
+          key: 'mine_infra',
+          name: 'Mining Infrastructure',
+          type: 'infra', // Automatically added to colony miningInfraPct (no stockpile)
+          unitLabel: '%',
+          outputPer100M: 0.1, // +0.1% / month per 100M Qualified Workers (10x slower)
+          costs: { ferric: 12.0, silicates: 8.0, actinides: 4.0 }
+        }
+      };
+
+      function createInitialEarthColony() {
+        return {
+          bodyId: 'earth',
+          name: 'Earth',
+          underclass: 11600000000, // 11.6 Billion (Total 12.0B - 400M Qualified)
+          qualified: 400000000,    // 400 Million initial Qualified Workers
+          civInfraPct: 13.0,       // 13% Civilian Infrastructure initially
+          miningInfraPct: 80.0,    // 80% Mining Infrastructure initially on Earth
+          birthRateUnderclass: 0.0084, // 0.84% per year
+          birthRateQualified: 0.0084,  // 0.84% per year
+          conversionRate: 0.03,        // 3.00% of Underclass converts to Qualified Workers per year
+          stockpile: {
+            goods: {
+              generators: 0.0,
+              solar_panels: 0.0,
+              weapons: 0.0
+            },
+            resources: {
+              ferric: 50.0,
+              silicates: 50.0,
+              volatiles: 50.0,
+              he3: 15.0,
+              deuterium: 50.0,
+              actinides: 35.0
+            }
+          },
+          productionQueue: [
+            { id: 'task-1', itemKey: 'generators', assignedWorkers: 100000000, lastStatus: 'SUPPLIED', actualMonthlyOut: 10.0 },
+            { id: 'task-2', itemKey: 'solar_panels', assignedWorkers: 100000000, lastStatus: 'SUPPLIED', actualMonthlyOut: 20.0 }
+          ],
+          nextTaskSeq: 3
+        };
+      }
+
+      const INITIAL_EARTH_COLONY = createInitialEarthColony();
+
+      const state = {
+        simDays: 0,
+        simSpeed: 1, // Days per real-time second
+        colonies: {
+          earth: createInitialEarthColony()
+        },
+        selectedColonyId: 'earth',
+        colonySubTab: 'population', // 'population' | 'production' | 'stockpile'
+        paused: false,
+        scaleMode: 'hybrid', // 'hybrid' (Log-Tactical) or 'linear' (True 1:1 AU)
+        selectedId: 'earth',
+        subsystemFocusParentId: null, // Planet ID when locked in local lunar well
+        followSelected: true,
+        activeTab: 'telemetry',
+        selectedMaterial: 'ferric',
+        outlinerFilter: 'all',
+        searchQuery: '',
+        ui: {
+          leftDock: true,
+          rightDock: true,
+          toolbar: true,
+          coloniesOpen: true
+        },
+        expandedParents: {
+          earth: true,
+          mars: true,
+          jupiter: true,
+          saturn: true,
+          uranus: false,
+          neptune: false,
+          pluto: false,
+          haumea: false,
+          eris: false
+        },
+        layers: {
+          orbits: true,
+          moons: true,
+          belts: true,
+          grid: true,
+          labels: true,
+          resources: false
+        },
+        camera: {
+          x: 0,
+          y: 0,
+          zoom: 1.15,
+          targetZoom: 1.15,
+          dragging: false,
+          dragStartX: 0,
+          dragStartY: 0,
+          camStartX: 0,
+          camStartY: 0
+        },
+        stars: [],
+        asteroidBeltDots: [],
+        kuiperBeltDots: [],
+        screenPositions: {}
+      };
+
+      // Background stars for visual depth
+      for (let i = 0; i < 400; i++) {
+        state.stars.push({
+          x: Math.random(),
+          y: Math.random(),
+          size: Math.random() < 0.15 ? 1.6 : 0.9,
+          alpha: 0.2 + Math.random() * 0.6,
+          tint: i % 6 === 0 ? '#bae6fd' : i % 8 === 0 ? '#fde68a' : '#f8fafc'
+        });
+      }
+      // Asteroid Belt dots (2.15 to 3.35 AU)
+      for (let i = 0; i < 450; i++) {
+        const au = 2.15 + Math.random() * 1.2;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (2 * Math.PI) / (Math.pow(au, 1.5) * 365.25);
+        state.asteroidBeltDots.push({
+          au,
+          angle,
+          speed,
+          size: 0.8 + Math.random() * 1.2,
+          alpha: 0.25 + Math.random() * 0.4
+        });
+      }
+      // Kuiper Belt & Scattered Disc dots (34 to 56 AU)
+      for (let i = 0; i < 500; i++) {
+        const au = 34.0 + Math.random() * 22.0;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (2 * Math.PI) / (Math.pow(au, 1.5) * 365.25);
+        state.kuiperBeltDots.push({
+          au,
+          angle,
+          speed,
+          size: 0.8 + Math.random() * 1.3,
+          alpha: 0.18 + Math.random() * 0.35
+        });
+      }
+
+      // =========================================================================
+      // 3. RADIAL SCALING & POSITION CALCULATION
+      // =========================================================================
+      function auToWorldRadius(au) {
+        if (au <= 0) return 0;
+        if (state.scaleMode === 'linear') {
+          // True 1:1 AU: 1 AU = 120px (Eris 67.69 AU = 8,122px)
+          return au * 120;
+        }
+        // Log-Tactical hybrid: smooth logarithmic compression ensuring Mercury (0.387 AU)
+        // through Eris (67.7 AU) are readable simultaneously
+        return 155 * Math.pow(au, 0.56);
+      }
+
+      function worldRadiusToAU(worldR) {
+        if (worldR <= 0) return 0;
+        if (state.scaleMode === 'linear') {
+          return worldR / 120;
+        }
+        return Math.pow(worldR / 155, 1 / 0.56);
+      }
+
+      // Compute current Keplerian position of any body
+      function getEntityWorldPos(entity) {
+        if (!entity) return { x: 0, y: 0 };
+        if (entity.id === 'sol') return { x: 0, y: 0 };
+
+        // Satellite orbiting a parent planet
+        if (entity.parentId) {
+          const parent = BODY_MAP[entity.parentId];
+          const pPos = getEntityWorldPos(parent);
+          const siblings = parent.moons || [];
+          const idx = siblings.findIndex((m) => m.id === entity.id);
+
+          const omega = entity.periodDays !== 0 ? (360 / entity.periodDays) : 0;
+          const thetaDeg = entity.angleDeg + state.simDays * omega;
+          const inSubsystem = state.subsystemFocusParentId === parent.id;
+          const zoomBoost = inSubsystem ? 1.8 : 1.0;
+
+          // Scale moon distance from parent using real distKmK
+          let moonLocalR = 15;
+          if (parent.id === 'earth') {
+            moonLocalR = 22 * zoomBoost;
+          } else {
+            const logDist = Math.log10(Math.max(8, entity.distKmK));
+            moonLocalR = (6 + idx * 3.2 + logDist * 3.1) * zoomBoost;
+          }
+
+          const rad = (thetaDeg * Math.PI) / 180;
+          return {
+            x: pPos.x + Math.cos(rad) * moonLocalR,
+            y: pPos.y + Math.sin(rad) * moonLocalR,
+            localR: moonLocalR,
+            parentX: pPos.x,
+            parentY: pPos.y
+          };
+        }
+
+        // Star, Planet, or Dwarf Planet orbiting Sol
+        const r = auToWorldRadius(entity.smaAU);
+        const omega = entity.periodDays !== 0 ? (360 / entity.periodDays) : 0;
+        const thetaRad = ((entity.angleDeg + state.simDays * omega) * Math.PI) / 180;
+
+        const eccFactor = state.scaleMode === 'linear' ? (entity.eccentricity || 0) : (entity.eccentricity || 0) * 0.35;
+        const rx = r;
+        const ry = r * Math.sqrt(Math.max(0.2, 1 - eccFactor * eccFactor));
+        const focusOffset = r * eccFactor;
+
+        return {
+          x: Math.cos(thetaRad) * rx - focusOffset,
+          y: Math.sin(thetaRad) * ry,
+          rx,
+          ry,
+          focusOffset
+        };
+      }
+
+      // =========================================================================
+      // 4. LEFT DOCK: OUTLINER & DISTANCE PLANNER
+      // =========================================================================
+      function renderOutliner() {
+        const listEl = document.getElementById('outliner-list');
+        if (!listEl) return;
+        const q = state.searchQuery.trim().toLowerCase();
+        const filter = state.outlinerFilter;
+
+        let html = '';
+
+        CELESTIAL_BODIES.forEach((body) => {
+          const moons = body.moons || [];
+          const matchingMoons = moons.filter((m) => {
+            const matchCat = filter === 'all' || filter === 'moon';
+            const matchQ = !q || m.name.toLowerCase().includes(q) || body.name.toLowerCase().includes(q);
+            return matchCat && matchQ;
+          });
+
+          const bodyMatchesCat =
+            filter === 'all' ||
+            (filter === 'planet' && body.category === 'planet') ||
+            (filter === 'dwarf' && body.category === 'dwarf') ||
+            (filter === 'inner' && body.smaAU <= 3.2) ||
+            (filter === 'outer' && body.smaAU > 3.2);
+
+          const bodyMatchesQ = !q || body.name.toLowerCase().includes(q) || body.subtype.toLowerCase().includes(q);
+          const showBodyRow = (bodyMatchesCat && bodyMatchesQ) || matchingMoons.length > 0;
+          if (!showBodyRow) return;
+
+          const isSelected = state.selectedId === body.id;
+          const isExpanded = state.expandedParents[body.id] || q.length > 0 || filter === 'moon';
+
+          html += `
+            <div class="rounded border ${isSelected ? 'border-slate-400 bg-slate-800' : 'border-slate-800/80 bg-slate-900/40'} overflow-hidden">
+              <div class="flex items-center justify-between px-2 py-1.5 hover:bg-slate-800/50 cursor-pointer" data-select-id="${body.id}">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${body.color}; box-shadow:0 0 6px ${body.color}"></span>
+                  <div class="truncate">
+                    <div class="font-semibold text-slate-100 truncate">${body.name}</div>
+                    <div class="text-[9px] text-slate-400">${body.smaAU > 0 ? body.smaAU.toFixed(2) + ' AU' : '0.00 AU'} • Ø ${body.diameterKm.toLocaleString()} km</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[9px] text-slate-400 px-1 py-0.5 rounded bg-slate-800 border border-slate-700">${body.category.toUpperCase()}</span>
+                  ${moons.length > 0 ? `<button data-toggle-parent="${body.id}" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] text-slate-200 border border-slate-700" title="Toggle ${moons.length} satellites">${isExpanded ? '▾' : '▸'} ${moons.length}</button>` : ''}
+                </div>
+              </div>
+          `;
+
+          if (moons.length > 0 && isExpanded) {
+            const listToShow = (filter === 'moon' || q.length > 0) ? matchingMoons : moons;
+            html += `<div class="border-t border-slate-800/80 bg-slate-950/70 pl-4 pr-1.5 py-1 space-y-0.5">`;
+            listToShow.forEach((m) => {
+              const mSel = state.selectedId === m.id;
+              html += `
+                <div data-select-id="${m.id}" class="flex items-center justify-between px-2 py-1 rounded cursor-pointer ${mSel ? 'bg-slate-700 border border-slate-400/60 text-white' : 'hover:bg-slate-800/60 text-slate-300'}">
+                  <div class="flex items-center gap-1.5 truncate">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${m.color}"></span>
+                    <span class="truncate text-[11px]">${m.name}</span>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0 text-[9px] text-slate-400">
+                    <span>${m.distKmK}k km</span>
+                    <span class="text-slate-200/80">${Math.abs(m.periodDays)}d</span>
+                  </div>
+                </div>
+              `;
+            });
+            html += `</div>`;
+          }
+
+          html += `</div>`;
+        });
+
+        listEl.innerHTML = html;
+      }
+
+      function populateTransferSelectors() {
+        const origSel = document.getElementById('select-origin');
+        const targSel = document.getElementById('select-target');
+        if (!origSel || !targSel) return;
+
+        const majorTargets = [];
+        CELESTIAL_BODIES.forEach((b) => {
+          if (b.id !== 'sol') majorTargets.push({ id: b.id, label: `${b.name} (${b.smaAU.toFixed(2)} AU)` });
+          if (b.moons) {
+            b.moons.forEach((m) => majorTargets.push({ id: m.id, label: `↳ ${m.name}` }));
+          }
+        });
+
+        origSel.innerHTML = majorTargets.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
+        targSel.innerHTML = majorTargets.map((t) => `<option value="${t.id}">${t.label}</option>`).join('');
+        origSel.value = 'earth';
+        targSel.value = 'jupiter';
+        updateDistanceCalculation();
+      }
+
+      function updateDistanceCalculation() {
+        const origId = document.getElementById('select-origin').value;
+        const targId = document.getElementById('select-target').value;
+        const orig = BODY_MAP[origId];
+        const targ = BODY_MAP[targId];
+        if (!orig || !targ) return;
+
+        const getAU = (ent) => {
+          if (ent.parentId) return (BODY_MAP[ent.parentId] || {}).smaAU || 1.0;
+          return ent.smaAU || 0.0;
+        };
+
+        const r1 = getAU(orig);
+        const r2 = getAU(targ);
+        let distAU = Math.abs(r2 - r1);
+        let km = distAU * 149597870.7;
+
+        if (orig.parentId === 'earth' && targ.parentId === 'earth') {
+          distAU = 0.00257;
+          km = 384400;
+        }
+
+        const lightMinutes = distAU * 8.317;
+        const lightText = lightMinutes < 1
+          ? `${(lightMinutes * 60).toFixed(1)} sec`
+          : lightMinutes < 90
+          ? `${lightMinutes.toFixed(1)} min`
+          : `${(lightMinutes / 60).toFixed(2)} hr`;
+
+        document.getElementById('calc-dist').textContent = distAU < 0.01 ? '<0.01 AU' : `${distAU.toFixed(2)} AU`;
+        document.getElementById('calc-km').textContent = km < 1000000 ? `${Math.round(km / 1000)}k km` : `${Math.round(km / 1000000)}M km`;
+        document.getElementById('calc-time').textContent = lightText;
+        document.getElementById('transfer-comm-delay').textContent = `1c Delay: ${lightText}`;
+      }
+
+      // =========================================================================
+      // 5. RIGHT DOCK: ASTRONOMICAL INSPECTOR & MINI RADAR SCOPE
+      // =========================================================================
+      function setLeftDock(open) {
+        state.ui.leftDock = open;
+        const dock = document.getElementById('left-dock');
+        const summonBtn = document.getElementById('btn-summon-left');
+        const toggleBtn = document.getElementById('btn-toggle-left-dock');
+        if (dock) dock.classList.toggle('hidden', !open);
+        if (summonBtn) summonBtn.classList.toggle('hidden', open);
+        if (toggleBtn) {
+          toggleBtn.classList.toggle('active', open);
+          toggleBtn.textContent = open ? 'CATALOG: ON' : 'CATALOG: OFF';
+        }
+      }
+
+      function setRightDock(open) {
+        state.ui.rightDock = open;
+        const dock = document.getElementById('right-dock');
+        const summonBtn = document.getElementById('btn-summon-right');
+        const toggleBtn = document.getElementById('btn-toggle-right-dock');
+        if (dock) dock.classList.toggle('hidden', !open);
+        if (summonBtn) summonBtn.classList.toggle('hidden', open);
+        if (toggleBtn) {
+          toggleBtn.classList.toggle('active', open);
+          toggleBtn.textContent = open ? 'STATS: ON' : 'STATS: OFF';
+        }
+      }
+
+      function setToolbar(open) {
+        state.ui.toolbar = open;
+        const tb = document.getElementById('secondary-toolbar');
+        const summonBtn = document.getElementById('btn-summon-toolbar');
+        const toggleBtn = document.getElementById('btn-toggle-toolbar');
+        if (tb) tb.classList.toggle('hidden', !open);
+        if (summonBtn) summonBtn.classList.toggle('hidden', open);
+        if (toggleBtn) {
+          toggleBtn.classList.toggle('active', open);
+          toggleBtn.textContent = open ? 'OVERLAYS: ON' : 'OVERLAYS: OFF';
+        }
+      }
+
+      function setColonySubTab(subTab) {
+        state.colonySubTab = subTab;
+        state.ui.coloniesOpen = true;
+        const panel = document.getElementById('colonies-panel');
+        if (panel) panel.classList.remove('hidden');
+
+        // Sync Upper System Tab Row buttons
+        document.getElementById('btn-toggle-colonies').classList.toggle('active', subTab === 'population');
+        document.getElementById('btn-toggle-production').classList.toggle('active', subTab === 'production');
+        document.getElementById('btn-toggle-stockpile').classList.toggle('active', subTab === 'stockpile');
+
+        // Sync Panel Sub-Menu buttons
+        document.getElementById('btn-colony-sub-pop').classList.toggle('active', subTab === 'population');
+        document.getElementById('btn-colony-sub-prod').classList.toggle('active', subTab === 'production');
+        document.getElementById('btn-colony-sub-stock').classList.toggle('active', subTab === 'stockpile');
+
+        // Toggle views
+        document.getElementById('colony-population-view').classList.toggle('hidden', subTab !== 'population');
+        document.getElementById('colony-production-view').classList.toggle('hidden', subTab !== 'production');
+        document.getElementById('colony-stockpile-view').classList.toggle('hidden', subTab !== 'stockpile');
+
+        // Update breadcrumb label
+        const crumbPop = document.getElementById('crumb-pop');
+        if (crumbPop) {
+          crumbPop.textContent = subTab.toUpperCase();
+        }
+        const statusEl = document.getElementById('colony-mode-status');
+        if (statusEl) {
+          statusEl.textContent = subTab === 'population' ? 'FED-BUREAU // DEMOG_SYS' : subTab === 'production' ? 'AEGIS-IND // ASSEMBLY' : 'LOGISTICS // DEPOT';
+        }
+
+        if (subTab === 'production') {
+          rebuildProductionTasksDOM();
+        }
+        renderColoniesPanel();
+      }
+
+      function setColoniesPanel(open) {
+        state.ui.coloniesOpen = open;
+        const panel = document.getElementById('colonies-panel');
+        if (panel) panel.classList.toggle('hidden', !open);
+        document.getElementById('btn-toggle-colonies').classList.toggle('active', open && state.colonySubTab === 'population');
+        document.getElementById('btn-toggle-production').classList.toggle('active', open && state.colonySubTab === 'production');
+        document.getElementById('btn-toggle-stockpile').classList.toggle('active', open && state.colonySubTab === 'stockpile');
+      }
+
+      function formatPopShort(num) {
+        const abs = Math.abs(num);
+        if (abs >= 1e9) return (num / 1e9).toFixed(3) + ' Billion';
+        if (abs >= 1e6) return (num / 1e6).toFixed(2) + ' Million';
+        if (abs >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+        return Math.round(num).toLocaleString();
+      }
+
+      function formatRateShort(numPerYear) {
+        const sign = numPerYear >= 0 ? '+' : '';
+        const abs = Math.abs(numPerYear);
+        if (abs >= 1e9) return sign + (numPerYear / 1e9).toFixed(2) + 'B / yr';
+        if (abs >= 1e6) return sign + (numPerYear / 1e6).toFixed(2) + 'M / yr';
+        return sign + Math.round(numPerYear).toLocaleString() + ' / yr';
+      }
+
+      function stepColonies(deltaDays) {
+        if (deltaDays <= 0) return;
+        const dtYears = deltaDays / 365.25;
+        Object.values(state.colonies).forEach((col) => {
+          const dUnderBirth = col.underclass * col.birthRateUnderclass * dtYears;
+          const dQualBirth = col.qualified * col.birthRateQualified * dtYears;
+          const currentTotal = col.underclass + col.qualified;
+          const maxQualCapBefore = currentTotal * (col.civInfraPct / 100);
+
+          if (col.qualified >= maxQualCapBefore) {
+            // Qualified Workers have reached max Civilian Infrastructure:
+            // Qualified Workers stop growing completely; all births remain in Underclass.
+            col.underclass += dUnderBirth + dQualBirth;
+            if (col.qualified > (col.underclass + col.qualified) * (col.civInfraPct / 100) && col.civInfraPct < 100) {
+              // Only clamp down if user manually lowered Civilian Infrastructure % below current Qualified count
+              const newCap = (col.underclass + col.qualified) * (col.civInfraPct / 100);
+              if (col.qualified > newCap && (col.qualified - newCap) > dQualBirth) {
+                const excess = col.qualified - newCap;
+                col.qualified = newCap;
+                col.underclass += excess;
+              }
+            }
+          } else {
+            // Below max Civilian Infrastructure: both classes grow by birthrate, and Underclass converts at 3%/yr
+            col.underclass += dUnderBirth;
+            const capAfterBirth = (col.underclass + col.qualified + dQualBirth) * (col.civInfraPct / 100);
+            const headroom = Math.max(0, capAfterBirth - col.qualified);
+
+            if (dQualBirth >= headroom) {
+              // Births alone hit the cap; stop qualified growth at cap, overflow goes to underclass
+              col.qualified += headroom;
+              col.underclass += (dQualBirth - headroom);
+            } else {
+              col.qualified += dQualBirth;
+              const remainingHeadroom = Math.max(0, (col.underclass + col.qualified) * (col.civInfraPct / 100) - col.qualified);
+              const desiredPromotion = col.underclass * col.conversionRate * dtYears;
+              const actualPromotion = Math.min(col.underclass, desiredPromotion, remainingHeadroom);
+              col.underclass -= actualPromotion;
+              col.qualified += actualPromotion;
+            }
+          }
+
+          // 3. MINING INFRASTRUCTURE EXTRACTION (Monthly yield = Availability % * (MiningInfra % / 100))
+          const dtMonths = deltaDays / 30.4375;
+          const body = BODY_MAP[col.bodyId];
+          const bodyRes = (body && body.resources) ? body.resources : {};
+          const mineFactor = Math.max(0, Math.min(100, col.miningInfraPct)) / 100;
+
+          RAW_MATERIALS.forEach((mat) => {
+            const avail = bodyRes[mat.key] || 0;
+            const monthlyMineOut = avail * mineFactor; // e.g., 1% avail at 100% infra = 1.0/mo; at 40% infra = 0.4/mo
+            col.stockpile.resources[mat.key] = (col.stockpile.resources[mat.key] || 0) + monthlyMineOut * dtMonths;
+          });
+
+          // 4. HEARTS OF IRON 4 PRODUCTION QUEUE EXECUTION
+          // Ensure total assigned workers do not exceed current qualified workers
+          let totalAssigned = col.productionQueue.reduce((acc, t) => acc + t.assignedWorkers, 0);
+          if (totalAssigned > col.qualified && totalAssigned > 0) {
+            const scale = col.qualified / totalAssigned;
+            col.productionQueue.forEach((t) => {
+              t.assignedWorkers = Math.floor(t.assignedWorkers * scale);
+            });
+          }
+
+          col.productionQueue.forEach((task) => {
+            const spec = PRODUCTION_CATALOG[task.itemKey];
+            if (!spec || task.assignedWorkers <= 0) {
+              task.lastStatus = 'IDLE (0 WORKERS)';
+              task.actualMonthlyOut = 0;
+              return;
+            }
+
+            // If producing infrastructure that is already at 100% cap, halt automatically
+            if (spec.key === 'civ_infra' && col.civInfraPct >= 100) {
+              col.civInfraPct = 100;
+              task.lastStatus = 'MAX CAP (100%)';
+              task.actualMonthlyOut = 0;
+              return;
+            }
+            if (spec.key === 'mine_infra' && col.miningInfraPct >= 100) {
+              col.miningInfraPct = 100;
+              task.lastStatus = 'MAX CAP (100%)';
+              task.actualMonthlyOut = 0;
+              return;
+            }
+
+            const fullMonthlyOut = (task.assignedWorkers / 1e8) * spec.outputPer100M;
+            const desiredOutThisStep = fullMonthlyOut * dtMonths;
+
+            // Check resource availability in colony stockpile
+            let fulfillRatio = 1.0;
+            Object.keys(spec.costs).forEach((rKey) => {
+              const reqAmount = spec.costs[rKey] * desiredOutThisStep;
+              if (reqAmount > 0) {
+                const availAmount = col.stockpile.resources[rKey] || 0;
+                if (availAmount < reqAmount) {
+                  fulfillRatio = Math.min(fulfillRatio, availAmount / reqAmount);
+                }
+              }
+            });
+
+            fulfillRatio = Math.max(0, Math.min(1.0, fulfillRatio));
+            const actualOut = desiredOutThisStep * fulfillRatio;
+
+            // Consume resources from colony stockpile
+            Object.keys(spec.costs).forEach((rKey) => {
+              const consumed = spec.costs[rKey] * actualOut;
+              col.stockpile.resources[rKey] = Math.max(0, (col.stockpile.resources[rKey] || 0) - consumed);
+            });
+
+            // Deliver output to Goods Stockpile OR directly to Colony Infrastructure %
+            if (spec.type === 'good') {
+              col.stockpile.goods[spec.key] = (col.stockpile.goods[spec.key] || 0) + actualOut;
+            } else if (spec.key === 'civ_infra') {
+              col.civInfraPct = Math.min(100, col.civInfraPct + actualOut);
+
+            } else if (spec.key === 'mine_infra') {
+              col.miningInfraPct = Math.min(100, col.miningInfraPct + actualOut);
+            }
+
+            task.actualMonthlyOut = fullMonthlyOut * fulfillRatio;
+            task.lastStatus = fulfillRatio >= 0.999 ? 'SUPPLIED' : fulfillRatio > 0.01 ? `LOW RES (${Math.round(fulfillRatio * 100)}%)` : 'HALTED: NO RESOURCES';
+          });
+        });
+      }
+
+      function renderColoniesPanel() {
+        const col = state.colonies[state.selectedColonyId] || state.colonies.earth;
+        if (!col) return;
+
+        const totalPop = col.underclass + col.qualified;
+        const maxQualCap = totalPop * (col.civInfraPct / 100);
+        const underShare = totalPop > 0 ? (col.underclass / totalPop) * 100 : 0;
+        const qualShare = totalPop > 0 ? (col.qualified / totalPop) * 100 : 0;
+        const capUsedPct = maxQualCap > 0 ? Math.min(100, (col.qualified / maxQualCap) * 100) : (col.qualified > 0 ? 100 : 0);
+
+        // Instantaneous annual rates (/ yr)
+        const underBirthYr = col.underclass * col.birthRateUnderclass;
+        const qualBirthYr = col.qualified * col.birthRateQualified;
+        const totalBirthYr = underBirthYr + qualBirthYr;
+
+        const atInfraCap = col.qualified >= maxQualCap - 1;
+        const canPromote = !atInfraCap;
+        const promoYr = canPromote ? col.underclass * col.conversionRate : 0;
+        const underNetYr = atInfraCap ? (underBirthYr + qualBirthYr) : (underBirthYr - promoYr);
+        const qualNetYr = atInfraCap ? 0 : (qualBirthYr + promoYr);
+
+        document.getElementById('col-total-pop').textContent = formatPopShort(totalPop);
+        document.getElementById('col-total-exact').textContent = `${Math.round(totalPop).toLocaleString()} Citizens`;
+        document.getElementById('col-total-growth').textContent = formatRateShort(totalBirthYr);
+
+        document.getElementById('col-infra-pct').textContent = `${col.civInfraPct.toFixed(1)}%`;
+        document.getElementById('col-qual-cap').textContent = `${formatPopShort(maxQualCap)} (${col.civInfraPct.toFixed(1)}%)`;
+        document.getElementById('col-bar-cap').style.width = `${col.civInfraPct}%`;
+
+        const colMinePctEl = document.getElementById('col-mine-infra-pct');
+        const colMineBarEl = document.getElementById('col-bar-mine');
+        if (colMinePctEl) colMinePctEl.textContent = `${col.miningInfraPct.toFixed(1)}%`;
+        if (colMineBarEl) colMineBarEl.style.width = `${Math.min(100, col.miningInfraPct).toFixed(2)}%`;
+        document.getElementById('col-bar-qual').style.width = `${Math.min(100, qualShare).toFixed(2)}%`;
+        document.getElementById('col-cap-usage').textContent = maxQualCap > 0
+          ? `Cap Used: ${capUsedPct.toFixed(1)}% (${(col.qualified / 1e9).toFixed(2)}B / ${(maxQualCap / 1e9).toFixed(2)}B)`
+          : 'Cap: 0 (0% Infra)';
+
+        document.getElementById('col-under-share').textContent = `${underShare.toFixed(2)}%`;
+        document.getElementById('col-under-pop').textContent = formatPopShort(col.underclass);
+        document.getElementById('col-under-exact').textContent = Math.round(col.underclass).toLocaleString();
+        document.getElementById('col-under-conv-rate').textContent = canPromote ? '-3.00% / yr' : '0.00% (CAP FULL)';
+        document.getElementById('col-under-net').textContent = formatRateShort(underNetYr);
+
+        document.getElementById('col-qual-share').textContent = `${qualShare.toFixed(2)}%`;
+        document.getElementById('col-qual-pop').textContent = formatPopShort(col.qualified);
+        document.getElementById('col-qual-exact').textContent = Math.round(col.qualified).toLocaleString();
+        document.getElementById('col-qual-inflow').textContent = canPromote ? formatRateShort(promoYr) : '+0 / yr (CAPPED)';
+        document.getElementById('col-qual-net').textContent = atInfraCap ? '+0 / yr (MAX INFRA)' : formatRateShort(qualNetYr);
+
+        // Update Top Tab Bar summary readouts
+        const topQual = document.getElementById('top-qual-readout');
+        if (topQual) topQual.textContent = `${(col.qualified / 1e6).toFixed(1)}M`;
+        const topMine = document.getElementById('top-mine-readout');
+        if (topMine) topMine.textContent = `${col.miningInfraPct.toFixed(1)}%`;
+
+        updateProductionViewLive(col);
+        renderStockpileView(col);
+      }
+
+      // Build the HoI4 Production Task Cards DOM (called when tasks are added/removed or panel opened)
+      function rebuildProductionTasksDOM() {
+        const col = state.colonies[state.selectedColonyId] || state.colonies.earth;
+        const container = document.getElementById('prod-tasks-list');
+        if (!col || !container) return;
+
+        if (col.productionQueue.length === 0) {
+          container.innerHTML = `<div class="p-3 rounded bg-[#0e1218] border border-slate-800 text-slate-400 text-[11px] text-center">No active production tasks. Select an item above and click "+ ADD TASK".</div>`;
+          return;
+        }
+
+        const totalQualM = Math.floor(col.qualified / 1e6);
+        container.innerHTML = col.productionQueue.map((task, idx) => {
+          const spec = PRODUCTION_CATALOG[task.itemKey];
+          const assignedM = Math.round(task.assignedWorkers / 1e6);
+          const costStr = Object.entries(spec.costs)
+            .map(([k, v]) => {
+              const mObj = RAW_MATERIALS.find((rm) => rm.key === k);
+              return `${v} ${mObj ? mObj.short : k}`;
+            })
+            .join(' • ');
+
+          return `
+            <div class="bg-[#0e1218] border border-slate-600 rounded p-2 space-y-1.5" data-task-card="${task.id}">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-[9px] px-1 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-600 mr-1">#${idx + 1} ${spec.type === 'infra' ? 'COLONY INFRA' : 'FACTORY GOOD'}</span>
+                  <strong class="text-white text-xs">${spec.name}</strong>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span id="task-status-${task.id}" class="text-[9px] px-1.5 py-0.2 rounded bg-white text-black font-bold">SUPPLIED</span>
+                  <button data-remove-task="${task.id}" class="text-slate-400 hover:text-white px-1.5 py-0.2 rounded border border-slate-700 text-[10px]" title="Cancel Production Task">✕</button>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-[10px] text-slate-300">
+                <span>Assigned Workers: <strong id="task-workers-${task.id}" class="text-white">${assignedM}M</strong></span>
+                <span>Output: <strong id="task-out-${task.id}" class="text-white">+0.00 ${spec.unitLabel}/mo</strong></span>
+              </div>
+
+              <!-- HoI4 Qualified Worker Allocation Slider -->
+              <div class="flex items-center gap-1.5">
+                <button data-step-task="${task.id}" data-delta="-25" class="btn-tactical px-1.5 py-0.2 rounded text-[10px]">-25M</button>
+                <input
+                  id="task-slider-${task.id}"
+                  data-slider-task="${task.id}"
+                  type="range"
+                  min="0"
+                  max="${Math.max(100, totalQualM)}"
+                  step="1"
+                  value="${assignedM}"
+                  class="flex-1 accent-white cursor-pointer h-1.5 bg-slate-800 rounded"
+                />
+                <button data-step-task="${task.id}" data-delta="25" class="btn-tactical px-1.5 py-0.2 rounded text-[10px]">+25M</button>
+              </div>
+
+              <div class="flex items-center justify-between text-[9px] text-slate-400 border-t border-slate-800 pt-1">
+                <span>Cost / 1 ${spec.unitLabel}: ${costStr}</span>
+                <span id="task-consume-${task.id}" class="text-slate-300">Req/mo: --</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Live in-place updater for Production View so sliders never lose drag focus while unpaused
+      function updateProductionViewLive(col) {
+        const totalQual = col.qualified;
+        const assignedTotal = col.productionQueue.reduce((acc, t) => acc + t.assignedWorkers, 0);
+        const freeWorkers = Math.max(0, totalQual - assignedTotal);
+
+        const elTotal = document.getElementById('prod-pool-total');
+        const elAssigned = document.getElementById('prod-pool-assigned');
+        const elFree = document.getElementById('prod-pool-free');
+        if (elTotal) elTotal.textContent = `${(totalQual / 1e6).toFixed(2)}M Total`;
+        if (elAssigned) elAssigned.textContent = `${(assignedTotal / 1e6).toFixed(2)}M`;
+        if (elFree) elFree.textContent = `${(freeWorkers / 1e6).toFixed(2)}M`;
+
+        const totalQualM = Math.floor(totalQual / 1e6);
+
+        col.productionQueue.forEach((task) => {
+          const spec = PRODUCTION_CATALOG[task.itemKey];
+          if (!spec) return;
+          const assignedM = Math.round(task.assignedWorkers / 1e6);
+          const potentialMonthlyOut = (task.assignedWorkers / 1e8) * spec.outputPer100M;
+
+          // Check instantaneous stockpile sufficiency for UI status display
+          let hasResources = true;
+          Object.keys(spec.costs).forEach((rKey) => {
+            if (potentialMonthlyOut > 0 && (col.stockpile.resources[rKey] || 0) <= 0.001) {
+              hasResources = false;
+            }
+          });
+
+          const statusEl = document.getElementById(`task-status-${task.id}`);
+          if (statusEl) {
+            let stText = task.lastStatus || 'SUPPLIED';
+            if (task.assignedWorkers <= 0) stText = 'IDLE (0M)';
+            else if (spec.key === 'civ_infra' && col.civInfraPct >= 100) stText = 'MAX (100%)';
+            else if (spec.key === 'mine_infra' && col.miningInfraPct >= 100) stText = 'MAX (100%)';
+            else if (!hasResources) stText = 'NO RESOURCES';
+            else stText = 'SUPPLIED';
+
+            statusEl.textContent = stText;
+            statusEl.className = 'text-[9px] px-1.5 py-0.2 rounded font-bold ' + (
+              stText === 'SUPPLIED'
+                ? 'bg-white text-black'
+                : 'bg-slate-800 text-slate-300 border border-slate-500'
+            );
+          }
+
+          const wEl = document.getElementById(`task-workers-${task.id}`);
+          if (wEl) wEl.textContent = `${assignedM}M`;
+
+          const outEl = document.getElementById(`task-out-${task.id}`);
+          if (outEl) {
+            const dispOut = hasResources ? potentialMonthlyOut : 0;
+            outEl.textContent = `+${dispOut.toFixed(2)} ${spec.unitLabel}/mo`;
+          }
+
+          const sliderEl = document.getElementById(`task-slider-${task.id}`);
+          if (sliderEl && document.activeElement !== sliderEl) {
+            sliderEl.max = Math.max(100, totalQualM);
+            sliderEl.value = assignedM;
+          }
+
+          const consEl = document.getElementById(`task-consume-${task.id}`);
+          if (consEl) {
+            const reqList = Object.entries(spec.costs)
+              .map(([k, v]) => {
+                const mObj = RAW_MATERIALS.find((rm) => rm.key === k);
+                return `${(v * potentialMonthlyOut).toFixed(1)} ${mObj ? mObj.short : k}`;
+              })
+              .join(', ');
+            consEl.textContent = `Use/mo: ${reqList}`;
+          }
+        });
+      }
+
+      // Render Stockpile Tab (Goods + Raw Resources with Mining Infrastructure formula)
+      function renderStockpileView(col) {
+        const goodsEl = document.getElementById('stockpile-goods-list');
+        if (!goodsEl) return;
+
+        // Calculate monthly factory production rate for each good
+        const monthlyGoodRate = { generators: 0, solar_panels: 0, weapons: 0 };
+        const monthlyResConsumption = { ferric: 0, silicates: 0, volatiles: 0, he3: 0, deuterium: 0, actinides: 0 };
+
+        col.productionQueue.forEach((task) => {
+          const spec = PRODUCTION_CATALOG[task.itemKey];
+          if (!spec || task.assignedWorkers <= 0) return;
+          if (spec.key === 'civ_infra' && col.civInfraPct >= 100) return;
+          if (spec.key === 'mine_infra' && col.miningInfraPct >= 100) return;
+
+          const potOut = (task.assignedWorkers / 1e8) * spec.outputPer100M;
+          // Check if resources are available
+          let supplied = true;
+          Object.keys(spec.costs).forEach((rk) => {
+            if ((col.stockpile.resources[rk] || 0) <= 0.001) supplied = false;
+          });
+          if (supplied) {
+            if (spec.type === 'good') {
+              monthlyGoodRate[spec.key] = (monthlyGoodRate[spec.key] || 0) + potOut;
+            }
+            Object.keys(spec.costs).forEach((rk) => {
+              monthlyResConsumption[rk] = (monthlyResConsumption[rk] || 0) + spec.costs[rk] * potOut;
+            });
+          }
+        });
+
+        const goodItems = [
+          { key: 'generators', name: 'Generators' },
+          { key: 'solar_panels', name: 'Solar Panels' },
+          { key: 'weapons', name: 'Weapons' }
+        ];
+
+        goodsEl.innerHTML = goodItems.map((g) => {
+          const amt = col.stockpile.goods[g.key] || 0;
+          const rate = monthlyGoodRate[g.key] || 0;
+          return `
+            <div class="flex items-center justify-between bg-[#161b24] border border-slate-800 px-2 py-1.5 rounded text-[11px]">
+              <span class="text-slate-200 font-semibold">${g.name}</span>
+              <div class="flex items-center gap-3">
+                <span class="text-slate-400 text-[10px]">+${rate.toFixed(2)} / mo</span>
+                <strong class="text-white min-w-[64px] text-right">${amt.toFixed(1)} units</strong>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const civEl = document.getElementById('stock-civ-infra');
+        if (civEl) civEl.textContent = `${col.civInfraPct.toFixed(2)}%`;
+        const mineEl = document.getElementById('stock-mine-infra');
+        if (mineEl) mineEl.textContent = `${col.miningInfraPct.toFixed(2)}%`;
+        const mineBadge = document.getElementById('stock-mining-badge');
+        if (mineBadge) mineBadge.textContent = `MINING INFRA: ${col.miningInfraPct.toFixed(1)}%`;
+
+        // Raw Resources section
+        const resListEl = document.getElementById('stockpile-resources-list');
+        if (resListEl) {
+          const body = BODY_MAP[col.bodyId];
+          const bodyRes = (body && body.resources) ? body.resources : {};
+          const mineFactor = Math.max(0, Math.min(100, col.miningInfraPct)) / 100;
+
+          resListEl.innerHTML = RAW_MATERIALS.map((mat) => {
+            const availPct = bodyRes[mat.key] || 0;
+            const minedPerMo = availPct * mineFactor;
+            const usedPerMo = monthlyResConsumption[mat.key] || 0;
+            const netPerMo = minedPerMo - usedPerMo;
+            const stockAmt = col.stockpile.resources[mat.key] || 0;
+            const netSign = netPerMo >= 0 ? '+' : '';
+
+            return `
+              <div class="bg-[#161b24] border border-slate-800 px-2 py-1.5 rounded space-y-0.5">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-slate-100 font-semibold">${mat.name}</span>
+                  <strong class="text-white">${stockAmt.toFixed(2)}</strong>
+                </div>
+                <div class="flex items-center justify-between text-[9px] text-slate-400">
+                  <span>Avail: ${availPct}% × Mine ${col.miningInfraPct.toFixed(0)}% = <strong class="text-slate-200">+${minedPerMo.toFixed(2)}/mo</strong></span>
+                  <span>Use: -${usedPerMo.toFixed(2)} | Net: <strong class="${netPerMo >= 0 ? 'text-white' : 'text-slate-400'}">${netSign}${netPerMo.toFixed(2)}/mo</strong></span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function selectEntity(id, focusCam = false) {
+        const ent = BODY_MAP[id];
+        if (!ent) return;
+        state.selectedId = ent.id;
+
+        if (ent.parentId) {
+          state.expandedParents[ent.parentId] = true;
+        }
+
+        if (focusCam) {
+          const pos = getEntityWorldPos(ent);
+          state.camera.x = pos.x;
+          state.camera.y = pos.y;
+          if (ent.parentId) {
+            state.subsystemFocusParentId = ent.parentId;
+            state.camera.targetZoom = Math.max(state.camera.targetZoom, 6.0);
+          } else if (ent.moons && ent.moons.length > 0 && state.camera.targetZoom < 2.0) {
+            state.camera.targetZoom = 2.4;
+          }
+        }
+
+        updateSubsystemBanner();
+        renderOutliner();
+        renderInspector();
+      }
+
+      function updateSubsystemBanner() {
+        const banner = document.getElementById('subsystem-banner');
+        const title = document.getElementById('subsystem-banner-title');
+        if (!banner || !title) return;
+        if (state.subsystemFocusParentId && BODY_MAP[state.subsystemFocusParentId]) {
+          const p = BODY_MAP[state.subsystemFocusParentId];
+          banner.classList.remove('hidden');
+          title.textContent = `${p.name.toUpperCase()} SYSTEM (${(p.moons || []).length} SATELLITES)`;
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      function getAccessTag(pct) {
+        if (pct === 0) return { label: 'INACCESSIBLE', cls: 'text-slate-500 border-slate-700' };
+        if (pct < 40) return { label: 'HARSH', cls: 'text-slate-400 border-slate-600' };
+        if (pct < 75) return { label: 'VIABLE', cls: 'text-slate-200 border-slate-500' };
+        return { label: 'OPTIMAL', cls: 'text-white border-white font-bold' };
+      }
+
+      function renderResourcesTab(ent) {
+        const res = ent.resources || { ferric: 0, silicates: 0, volatiles: 0, he3: 0, deuterium: 0, actinides: 0, note: '' };
+        const vals = RAW_MATERIALS.map((m) => res[m.key] || 0);
+        const avgPct = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+        const peakPct = Math.max(...vals);
+
+        const badgeEl = document.getElementById('res-overall-badge');
+        if (badgeEl) badgeEl.textContent = `PEAK: ${peakPct}% • AVG: ${avgPct}%`;
+        const noteEl = document.getElementById('res-condition-note');
+        if (noteEl && res.note) noteEl.textContent = res.note;
+
+        const barsEl = document.getElementById('res-bars-container');
+        if (barsEl) {
+          barsEl.innerHTML = RAW_MATERIALS.map((mat) => {
+            const pct = res[mat.key] || 0;
+            const tag = getAccessTag(pct);
+            const isSel = state.selectedMaterial === mat.key;
+            const barFill = pct === 0 ? 'bg-slate-800' : pct >= 75 ? 'bg-white' : pct >= 40 ? 'bg-slate-300' : 'bg-slate-500';
+            return `
+              <div data-res-key="${mat.key}" class="p-2 rounded border cursor-pointer transition ${isSel ? 'border-white bg-slate-800' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/60'}">
+                <div class="flex items-center justify-between text-[11px] mb-1">
+                  <span class="font-semibold text-slate-100">${mat.name}</span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[9px] px-1 py-0.2 rounded border ${tag.cls}">${tag.label}</span>
+                    <span class="font-bold text-white w-9 text-right">${pct}%</span>
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-[#0e1218] border border-slate-700 rounded-sm overflow-hidden">
+                  <div class="h-full ${barFill}" style="width: ${pct}%"></div>
+                </div>
+                <div class="text-[9px] text-slate-400 mt-1">${mat.desc}</div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Top 5 Accessible Bodies for selected material
+        const selMat = RAW_MATERIALS.find((m) => m.key === state.selectedMaterial) || RAW_MATERIALS[0];
+        const topTitle = document.getElementById('res-top-title');
+        if (topTitle) topTitle.textContent = `TOP SOURCES: ${selMat.name.toUpperCase()}`;
+
+        const topList = document.getElementById('res-top-list');
+        if (topList) {
+          const ranked = ALL_BODIES
+            .filter((b) => (b.resources && (b.resources[selMat.key] || 0) > 0))
+            .sort((a, b) => (b.resources[selMat.key] || 0) - (a.resources[selMat.key] || 0))
+            .slice(0, 5);
+
+          topList.innerHTML = ranked.map((b) => {
+            const p = b.resources[selMat.key];
+            const parentTag = b.parentId ? ` (${BODY_MAP[b.parentId].name})` : '';
+            return `
+              <div data-select-id="${b.id}" class="flex items-center justify-between px-2 py-1 rounded bg-[#10141b] hover:bg-slate-800 border border-slate-800 cursor-pointer text-[10px]">
+                <span class="text-slate-200 truncate pr-2">${b.name}<span class="text-slate-500">${parentTag}</span></span>
+                <span class="text-white font-bold shrink-0">${p}%</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderInspector() {
+        const ent = BODY_MAP[state.selectedId] || BODY_MAP['earth'];
+        const parentBody = ent.parentId ? BODY_MAP[ent.parentId] : ent;
+
+        document.getElementById('insp-type-badge').textContent = (ent.subtype || ent.category).toUpperCase();
+        document.getElementById('insp-name').textContent = ent.name;
+
+        if (ent.parentId) {
+          const p = BODY_MAP[ent.parentId];
+          document.getElementById('insp-subtitle').textContent = `Orbits ${p.name} at ${ent.distKmK.toLocaleString()},000 km • ${ent.periodDays < 0 ? 'Retrograde' : 'Prograde'}`;
+          document.getElementById('insp-desc').textContent = ent.desc;
+          document.getElementById('stat-diameter').textContent = `${ent.diameterKm.toLocaleString()} km (R = ${ent.radiusKm.toLocaleString()} km)`;
+          document.getElementById('stat-mass').textContent = ent.massText || 'Verified JPL Ephemeris';
+          document.getElementById('stat-gravity').textContent = `${ent.gravityMs2} m/s² (${(ent.gravityMs2 / 9.8).toFixed(3)} G)`;
+          document.getElementById('stat-escape').textContent = `${Math.sqrt(2 * (ent.gravityMs2 || 0.1) * (ent.radiusKm || 10) / 1000).toFixed(2)} km/s`;
+          document.getElementById('stat-temp').textContent = `${p.meanTempC} °C`;
+          document.getElementById('stat-density').textContent = `${(ent.densityKgm3 || 1800).toLocaleString()} kg/m³`;
+          document.getElementById('stat-sma').textContent = `${ent.distKmK.toLocaleString()},000 km from ${p.name}`;
+          document.getElementById('stat-period').textContent = `${Math.abs(ent.periodDays)} d (${ent.periodDays < 0 ? 'Retrograde' : 'Prograde'})`;
+          document.getElementById('stat-apsides').textContent = `Parent Sol Dist: ${p.smaAU.toFixed(3)} AU`;
+          document.getElementById('stat-ecc').textContent = `Satellite Orbit (${ent.periodDays < 0 ? 'Retrograde' : 'Prograde'})`;
+        } else {
+          document.getElementById('insp-subtitle').textContent = `${ent.subtype} • ${ent.smaAU > 0 ? ent.smaAU.toFixed(3) + ' AU from Sol' : 'System Center'}`;
+          document.getElementById('insp-desc').textContent = ent.desc;
+          document.getElementById('stat-diameter').textContent = `${ent.diameterKm.toLocaleString()} km`;
+          document.getElementById('stat-mass').textContent = ent.massText;
+          document.getElementById('stat-gravity').textContent = `${ent.gravityMs2} m/s² (${(ent.gravityMs2 / 9.8).toFixed(2)} G)`;
+          document.getElementById('stat-escape').textContent = `${ent.escapeVelKms} km/s`;
+          document.getElementById('stat-temp').textContent = `${ent.meanTempC} °C`;
+          document.getElementById('stat-density').textContent = `${ent.densityKgm3.toLocaleString()} kg/m³`;
+          document.getElementById('stat-sma').textContent = ent.smaAU > 0 ? `${ent.smaKmM.toLocaleString()} × 10⁶ km (${ent.smaAU.toFixed(3)} AU)` : '0.000 AU (Heliocenter)';
+          document.getElementById('stat-period').textContent = ent.periodDays > 1000 ? `${ent.periodDays.toLocaleString()} d (${(ent.periodDays / 365.25).toFixed(1)} yr)` : `${ent.periodDays} days`;
+          document.getElementById('stat-apsides').textContent = ent.smaAU > 0 ? `${ent.periKmM.toLocaleString()}M / ${ent.aphKmM.toLocaleString()}M km` : 'Coronal Envelope';
+          document.getElementById('stat-ecc').textContent = `e = ${ent.eccentricity.toFixed(3)} • ${ent.orbitalVelKms} km/s`;
+        }
+
+        const srcLink = document.getElementById('insp-source-link');
+        if (srcLink) {
+          srcLink.href = ent.sourceUrl || parentBody.sourceUrl || 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/';
+        }
+
+        // Resources tab (0% - 100% Accessibility)
+        renderResourcesTab(ent);
+
+        // Moons tab
+        const moonsList = parentBody.moons || [];
+        document.getElementById('tab-moon-num').textContent = moonsList.length;
+        document.getElementById('scope-moon-count').textContent = moonsList.length > 0
+          ? `${parentBody.name}: ${moonsList.length} Natural Satellites`
+          : `${parentBody.name}: No Natural Satellites`;
+        document.getElementById('moon-tab-header-label').textContent = moonsList.length > 0
+          ? `${parentBody.name.toUpperCase()} SYSTEM (${moonsList.length})`
+          : `NO SATELLITES ORBITING ${parentBody.name.toUpperCase()}`;
+
+        const moonContainer = document.getElementById('inspector-moon-list');
+        if (moonsList.length === 0) {
+          moonContainer.innerHTML = `<div class="p-3 rounded bg-slate-900/60 border border-slate-800 text-slate-400 text-[11px]">This celestial body has 0 natural satellites. Select Earth, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, Haumea, or Eris to inspect their moon systems.</div>`;
+        } else {
+          moonContainer.innerHTML = moonsList.map((m) => {
+            const active = state.selectedId === m.id;
+            return `
+              <div data-select-id="${m.id}" class="p-2 rounded border cursor-pointer transition ${active ? 'border-slate-400 bg-slate-800' : 'border-slate-800 bg-slate-900/60 hover:bg-slate-800/70'}">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full" style="background:${m.color}"></span>
+                    <span class="font-bold text-slate-100 text-[11px]">${m.name}</span>
+                  </div>
+                  <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-950 text-slate-100 border border-slate-800">Ø ${m.diameterKm.toLocaleString()} km</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1 mt-1 text-[10px] text-slate-400">
+                  <span>Semi-Major: <strong class="text-slate-200">${m.distKmK.toLocaleString()}k km</strong></span>
+                  <span>Period: <strong class="text-slate-200">${Math.abs(m.periodDays)} d ${m.periodDays < 0 ? '(Retro)' : ''}</strong></span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // Mini satellite radar scope
+      const scopeCanvas = document.getElementById('subsystem-scope-canvas');
+      const scopeCtx = scopeCanvas.getContext('2d');
+      let scopeHitTargets = [];
+
+      function renderSubsystemScope() {
+        const rect = scopeCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        if (scopeCanvas.width !== Math.floor(rect.width * dpr) || scopeCanvas.height !== Math.floor(rect.height * dpr)) {
+          scopeCanvas.width = Math.floor(rect.width * dpr);
+          scopeCanvas.height = Math.floor(rect.height * dpr);
+        }
+        scopeCtx.save();
+        scopeCtx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        const cx = w / 2;
+        const cy = h / 2;
+
+        scopeCtx.fillStyle = '#02050b';
+        scopeCtx.fillRect(0, 0, w, h);
+
+        scopeCtx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+        scopeCtx.lineWidth = 1;
+        scopeCtx.beginPath();
+        scopeCtx.moveTo(0, cy);
+        scopeCtx.lineTo(w, cy);
+        scopeCtx.moveTo(cx, 0);
+        scopeCtx.lineTo(cx, h);
+        scopeCtx.stroke();
+
+        const ent = BODY_MAP[state.selectedId] || BODY_MAP['earth'];
+        const parent = ent.parentId ? BODY_MAP[ent.parentId] : ent;
+        const moons = parent.moons || [];
+        scopeHitTargets = [];
+
+        if (parent.hasRings) {
+          scopeCtx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+          scopeCtx.lineWidth = 2.5;
+          scopeCtx.beginPath();
+          scopeCtx.ellipse(cx, cy, 14, 5, -0.3, 0, Math.PI * 2);
+          scopeCtx.stroke();
+        }
+        scopeCtx.fillStyle = parent.color || '#38bdf8';
+        scopeCtx.beginPath();
+        scopeCtx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+        scopeCtx.fill();
+        scopeHitTargets.push({ id: parent.id, x: cx, y: cy, r: 8 });
+
+        const maxR = Math.min(w, h) * 0.44;
+        moons.forEach((m, idx) => {
+          const frac = (idx + 1) / (moons.length + 0.6);
+          const orbitR = 14 + frac * (maxR - 14);
+
+          scopeCtx.strokeStyle = state.selectedId === m.id ? 'rgba(251, 191, 36, 0.65)' : 'rgba(148, 163, 184, 0.2)';
+          scopeCtx.lineWidth = state.selectedId === m.id ? 1.3 : 0.8;
+          scopeCtx.beginPath();
+          scopeCtx.arc(cx, cy, orbitR, 0, Math.PI * 2);
+          scopeCtx.stroke();
+
+          const deg = m.angleDeg + state.simDays * (m.periodDays !== 0 ? 360 / m.periodDays : 0);
+          const rad = (deg * Math.PI) / 180;
+          const mx = cx + Math.cos(rad) * orbitR;
+          const my = cy + Math.sin(rad) * orbitR;
+
+          const dotR = state.selectedId === m.id ? 4.0 : 2.6;
+          scopeCtx.fillStyle = m.color || '#e2e8f0';
+          scopeCtx.beginPath();
+          scopeCtx.arc(mx, my, dotR, 0, Math.PI * 2);
+          scopeCtx.fill();
+
+          if (state.selectedId === m.id || moons.length <= 4 || idx % 3 === 0) {
+            scopeCtx.fillStyle = state.selectedId === m.id ? '#fde047' : '#94a3b8';
+            scopeCtx.font = '9px "JetBrains Mono", monospace';
+            scopeCtx.fillText(m.name.split(' ')[0], mx + 5, my + 3);
+          }
+
+          scopeHitTargets.push({ id: m.id, x: mx, y: my, r: 7 });
+        });
+
+        scopeCtx.restore();
+      }
+
+      scopeCanvas.addEventListener('click', (e) => {
+        const rect = scopeCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        for (let i = scopeHitTargets.length - 1; i >= 0; i--) {
+          const t = scopeHitTargets[i];
+          if (Math.hypot(x - t.x, y - t.y) <= t.r + 3) {
+            selectEntity(t.id, true);
+            break;
+          }
+        }
+      });
+
+      // =========================================================================
+      // 6. MAIN MAP CANVAS RENDERER
+      // =========================================================================
+      const canvas = document.getElementById('starmap-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function worldToScreen(wx, wy, w, h) {
+        return {
+          x: w / 2 + (wx - state.camera.x) * state.camera.zoom,
+          y: h / 2 + (wy - state.camera.y) * state.camera.zoom
+        };
+      }
+
+      function screenToWorld(sx, sy, w, h) {
+        return {
+          x: state.camera.x + (sx - w / 2) / state.camera.zoom,
+          y: state.camera.y + (sy - h / 2) / state.camera.zoom
+        };
+      }
+
+      function renderMainStarmap() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = window.devicePixelRatio || 1;
+        if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+          canvas.width = Math.floor(rect.width * dpr);
+          canvas.height = Math.floor(rect.height * dpr);
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+
+        // Background
+        const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, Math.max(w, h) * 0.75);
+        bgGrad.addColorStop(0, '#1c222d');
+        bgGrad.addColorStop(0.6, '#131822');
+        bgGrad.addColorStop(1, '#0a0d13');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Starfield
+        state.stars.forEach((st) => {
+          const sx = ((st.x * w - state.camera.x * 0.08) % w + w) % w;
+          const sy = ((st.y * h - state.camera.y * 0.08) % h + h) % h;
+          ctx.fillStyle = st.tint;
+          ctx.globalAlpha = st.alpha;
+          ctx.fillRect(sx, sy, st.size, st.size);
+        });
+        ctx.globalAlpha = 1.0;
+
+        const solScreen = worldToScreen(0, 0, w, h);
+
+        // AU Range Rings
+        if (state.layers.grid) {
+          const auRings = [0.5, 1.0, 1.5, 2.8, 5.2, 9.5, 19.2, 30.2, 40.0, 67.7];
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = 1;
+          auRings.forEach((au) => {
+            const radPx = auToWorldRadius(au) * state.camera.zoom;
+            if (radPx > 18 && radPx < Math.max(w, h) * 4) {
+              ctx.beginPath();
+              ctx.arc(solScreen.x, solScreen.y, radPx, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+              ctx.font = '9px "JetBrains Mono", monospace';
+              ctx.fillText(`${au} AU`, solScreen.x + 6, solScreen.y - radPx + 10);
+            }
+          });
+
+          // Radial Azimuth Spokes
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+          const outerRad = auToWorldRadius(72) * state.camera.zoom;
+          for (let deg = 0; deg < 360; deg += 30) {
+            const r = (deg * Math.PI) / 180;
+            ctx.beginPath();
+            ctx.moveTo(solScreen.x, solScreen.y);
+            ctx.lineTo(solScreen.x + Math.cos(r) * outerRad, solScreen.y + Math.sin(r) * outerRad);
+            ctx.stroke();
+          }
+        }
+
+        // Asteroid & Kuiper Belts
+        if (state.layers.belts) {
+          ctx.fillStyle = '#94a3b8';
+          state.asteroidBeltDots.forEach((dot) => {
+            const r = auToWorldRadius(dot.au);
+            const theta = dot.angle + state.simDays * dot.speed;
+            const scr = worldToScreen(Math.cos(theta) * r, Math.sin(theta) * r, w, h);
+            if (scr.x >= -10 && scr.x <= w + 10 && scr.y >= -10 && scr.y <= h + 10) {
+              ctx.globalAlpha = dot.alpha;
+              ctx.fillRect(scr.x, scr.y, dot.size, dot.size);
+            }
+          });
+
+          ctx.fillStyle = '#67e8f9';
+          state.kuiperBeltDots.forEach((dot) => {
+            const r = auToWorldRadius(dot.au);
+            const theta = dot.angle + state.simDays * dot.speed;
+            const scr = worldToScreen(Math.cos(theta) * r, Math.sin(theta) * r, w, h);
+            if (scr.x >= -10 && scr.x <= w + 10 && scr.y >= -10 && scr.y <= h + 10) {
+              ctx.globalAlpha = dot.alpha;
+              ctx.fillRect(scr.x, scr.y, dot.size, dot.size);
+            }
+          });
+          ctx.globalAlpha = 1.0;
+        }
+
+        // Planetary Orbital Paths
+        if (state.layers.orbits) {
+          CELESTIAL_BODIES.forEach((body) => {
+            if (body.id === 'sol') return;
+            const pos = getEntityWorldPos(body);
+            const isSel = state.selectedId === body.id || state.subsystemFocusParentId === body.id;
+            const cx = solScreen.x - (pos.focusOffset || 0) * state.camera.zoom;
+            const cy = solScreen.y;
+            const rx = (pos.rx || auToWorldRadius(body.smaAU)) * state.camera.zoom;
+            const ry = (pos.ry || rx) * state.camera.zoom;
+
+            if (rx < 4 || rx > Math.max(w, h) * 8) return;
+
+            ctx.save();
+            ctx.beginPath();
+            if (body.category === 'dwarf') {
+              ctx.setLineDash([4, 4]);
+              ctx.strokeStyle = isSel ? body.color : 'rgba(148, 163, 184, 0.22)';
+            } else {
+              ctx.strokeStyle = isSel ? body.color : 'rgba(255, 255, 255, 0.35)';
+            }
+            ctx.lineWidth = isSel ? 1.6 : 1.0;
+            ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          });
+        }
+
+        state.screenPositions = {};
+
+        // Celestial Bodies (Sol, Planets, Dwarf Planets, Moons)
+        CELESTIAL_BODIES.forEach((body) => {
+          const pos = getEntityWorldPos(body);
+          const scr = worldToScreen(pos.x, pos.y, w, h);
+
+          // Moons first
+          const moons = body.moons || [];
+          const showMoonsHere = state.layers.moons && (state.camera.zoom >= 0.85 || state.subsystemFocusParentId === body.id || state.selectedId === body.id);
+
+          if (showMoonsHere && moons.length > 0) {
+            moons.forEach((m, idx) => {
+              const mPos = getEntityWorldPos(m);
+              const mScr = worldToScreen(mPos.x, mPos.y, w, h);
+              const orbitPx = (mPos.localR || 15) * state.camera.zoom;
+
+              if (orbitPx >= 6) {
+                ctx.strokeStyle = state.selectedId === m.id
+                  ? 'rgba(251, 191, 36, 0.7)'
+                  : 'rgba(148, 163, 184, 0.16)';
+                ctx.lineWidth = state.selectedId === m.id ? 1.3 : 0.8;
+                ctx.beginPath();
+                ctx.arc(scr.x, scr.y, orbitPx, 0, Math.PI * 2);
+                ctx.stroke();
+
+                const mRadiusPx = state.selectedId === m.id ? 4.2 : 2.8;
+                ctx.fillStyle = m.color || '#cbd5e1';
+                ctx.beginPath();
+                ctx.arc(mScr.x, mScr.y, mRadiusPx, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (state.selectedId === m.id) {
+                  ctx.strokeStyle = '#ffffff';
+                  ctx.lineWidth = 1.5;
+                  ctx.strokeRect(mScr.x - 7, mScr.y - 7, 14, 14);
+                }
+
+                if (state.layers.labels && (state.selectedId === m.id || state.camera.zoom >= 2.2 || state.subsystemFocusParentId === body.id || (body.id === 'earth' && state.camera.zoom >= 1.1) || (idx >= 4 && idx <= 7 && body.id === 'jupiter' && state.camera.zoom >= 1.25))) {
+                  ctx.fillStyle = state.selectedId === m.id ? '#fde047' : '#cbd5e1';
+                  ctx.font = '9px "JetBrains Mono", monospace';
+                  ctx.fillText(m.name.split('(')[0].trim(), mScr.x + 6, mScr.y + 3);
+                }
+
+                state.screenPositions[m.id] = { x: mScr.x, y: mScr.y, r: Math.max(7, mRadiusPx + 3) };
+              }
+            });
+          }
+
+          // Planet/Star body
+          let visualR = 5;
+          if (body.id === 'sol') {
+            visualR = Math.max(11, Math.min(28, 14 * Math.sqrt(state.camera.zoom)));
+          } else if (body.diameterKm > 40000) {
+            visualR = Math.max(6.5, Math.min(18, 7.5 * Math.pow(state.camera.zoom, 0.35)));
+          } else if (body.category === 'planet') {
+            visualR = Math.max(4.8, Math.min(13, 5.2 * Math.pow(state.camera.zoom, 0.32)));
+          } else {
+            visualR = Math.max(3.5, Math.min(9, 3.8 * Math.pow(state.camera.zoom, 0.28)));
+          }
+
+          // Glow
+          const glow = ctx.createRadialGradient(scr.x, scr.y, visualR * 0.2, scr.x, scr.y, visualR * 2.8);
+          glow.addColorStop(0, body.glowColor || 'rgba(56, 189, 248, 0.4)');
+          glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(scr.x, scr.y, visualR * 2.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rings
+          if (body.hasRings) {
+            ctx.save();
+            ctx.strokeStyle = body.id === 'saturn' ? 'rgba(253, 224, 71, 0.65)' : 'rgba(103, 232, 249, 0.45)';
+            ctx.lineWidth = body.id === 'saturn' ? 2.5 : 1.4;
+            ctx.beginPath();
+            ctx.ellipse(scr.x, scr.y, visualR * 2.2, visualR * 0.75, -0.35, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Core
+          ctx.fillStyle = body.color;
+          ctx.beginPath();
+          if (body.category === 'dwarf') {
+            ctx.arc(scr.x, scr.y, visualR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = body.color;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(scr.x, scr.y - visualR - 3);
+            ctx.lineTo(scr.x + visualR + 3, scr.y);
+            ctx.lineTo(scr.x, scr.y + visualR + 3);
+            ctx.lineTo(scr.x - visualR - 3, scr.y);
+            ctx.closePath();
+            ctx.stroke();
+          } else {
+            ctx.arc(scr.x, scr.y, visualR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Selection Reticle
+          if (state.selectedId === body.id) {
+            const br = visualR + 6;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(scr.x - br, scr.y - br, br * 2, br * 2);
+          }
+
+          // Labels & Optional Resource Accessibility Tag
+          if (state.layers.labels || state.layers.resources) {
+            ctx.fillStyle = state.selectedId === body.id ? '#ffffff' : '#f1f5f9';
+            ctx.font = body.category === 'planet' || body.id === 'sol'
+              ? 'bold 11px "JetBrains Mono", monospace'
+              : '10px "JetBrains Mono", monospace';
+            const moonTag = (state.layers.labels && moons.length > 0) ? ` [${moons.length}]` : '';
+            const res = body.resources || {};
+            const selMat = state.selectedMaterial || 'ferric';
+            const resTag = state.layers.resources ? ` {${selMat.toUpperCase()}:${res[selMat] || 0}%}` : '';
+            const baseName = state.layers.labels ? body.name : '';
+            ctx.fillText(`${baseName}${moonTag}${resTag}`, scr.x + visualR + 6, scr.y + 3);
+          }
+
+          state.screenPositions[body.id] = { x: scr.x, y: scr.y, r: Math.max(10, visualR + 4) };
+        });
+
+        // Scale telemetry
+        const worldPer112Px = 112 / state.camera.zoom;
+        const auRuler = worldRadiusToAU(worldPer112Px);
+        const spanAU = worldRadiusToAU(w / state.camera.zoom);
+        document.getElementById('hud-zoom-val').textContent = `${state.camera.zoom.toFixed(2)}x`;
+        document.getElementById('hud-span-val').textContent = `${spanAU.toFixed(1)} AU`;
+        document.getElementById('hud-ruler-label').textContent = auRuler < 0.05
+          ? `${Math.round(auRuler * 149597870).toLocaleString()} km`
+          : `${auRuler.toFixed(2)} AU (${Math.round(auRuler * 149.6).toLocaleString()}M km)`;
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 7. CANVAS INTERACTION (PAN, ZOOM, SELECTION)
+      // =========================================================================
+      canvas.addEventListener('mousedown', (e) => {
+        state.camera.dragging = true;
+        state.camera.dragStartX = e.clientX;
+        state.camera.dragStartY = e.clientY;
+        state.camera.camStartX = state.camera.x;
+        state.camera.camStartY = state.camera.y;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const wPos = screenToWorld(sx, sy, rect.width, rect.height);
+        const rWorld = Math.hypot(wPos.x, wPos.y);
+        const au = worldRadiusToAU(rWorld);
+        const deg = ((Math.atan2(wPos.y, wPos.x) * 180) / Math.PI + 360) % 360;
+        const lightMin = au * 8.317;
+        const coordsEl = document.getElementById('hud-cursor-coords');
+        if (coordsEl) {
+          coordsEl.textContent = `CURSOR: R = ${au.toFixed(2)} AU | θ = ${deg.toFixed(1)}° | 1c = ${lightMin < 60 ? lightMin.toFixed(1) + 'm' : (lightMin / 60).toFixed(1) + 'h'}`;
+        }
+
+        if (!state.camera.dragging) return;
+        const dx = e.clientX - state.camera.dragStartX;
+        const dy = e.clientY - state.camera.dragStartY;
+        if (Math.hypot(dx, dy) > 4) {
+          state.followSelected = false;
+          const followBtn = document.getElementById('btn-follow-selected');
+          if (followBtn) {
+            followBtn.classList.remove('active');
+            followBtn.textContent = 'TRACK: OFF';
+          }
+        }
+        state.camera.x = state.camera.camStartX - dx / state.camera.zoom;
+        state.camera.y = state.camera.camStartY - dy / state.camera.zoom;
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (!state.camera.dragging) return;
+        const moved = Math.hypot(e.clientX - state.camera.dragStartX, e.clientY - state.camera.dragStartY);
+        state.camera.dragging = false;
+
+        if (moved < 5) {
+          const rect = canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          let bestId = null;
+          let bestDist = Infinity;
+
+          Object.keys(state.screenPositions).forEach((id) => {
+            const p = state.screenPositions[id];
+            const d = Math.hypot(sx - p.x, sy - p.y);
+            if (d <= p.r + 4 && d < bestDist) {
+              bestDist = d;
+              bestId = id;
+            }
+          });
+
+          if (bestId) {
+            selectEntity(bestId, false);
+          }
+        }
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        state.camera.targetZoom = Math.max(0.08, Math.min(60, state.camera.targetZoom * factor));
+      }, { passive: false });
+
+      canvas.addEventListener('dblclick', () => {
+        const ent = BODY_MAP[state.selectedId];
+        const parent = ent && ent.parentId ? BODY_MAP[ent.parentId] : ent;
+        if (parent && parent.moons && parent.moons.length > 0) {
+          enterSubsystemWell(parent.id);
+        }
+      });
+
+      function enterSubsystemWell(parentId) {
+        const p = BODY_MAP[parentId];
+        if (!p) return;
+        state.subsystemFocusParentId = p.id;
+        state.selectedId = p.id;
+        state.followSelected = true;
+        document.getElementById('btn-follow-selected').classList.add('active');
+        document.getElementById('btn-follow-selected').textContent = 'TRACK: ON';
+        state.camera.targetZoom = Math.max(state.camera.targetZoom, 5.5);
+        updateSubsystemBanner();
+        renderOutliner();
+        renderInspector();
+      }
+
+      // =========================================================================
+      // 8. UI CONTROLS & EVENT BINDINGS
+      // =========================================================================
+      document.getElementById('outliner-list').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-parent]');
+        if (toggleBtn) {
+          e.stopPropagation();
+          const pid = toggleBtn.getAttribute('data-toggle-parent');
+          state.expandedParents[pid] = !state.expandedParents[pid];
+          renderOutliner();
+          return;
+        }
+        const row = e.target.closest('[data-select-id]');
+        if (row) {
+          const id = row.getAttribute('data-select-id');
+          selectEntity(id, true);
+        }
+      });
+
+      document.getElementById('inspector-moon-list').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-select-id]');
+        if (card) {
+          selectEntity(card.getAttribute('data-select-id'), true);
+        }
+      });
+
+      document.getElementById('res-bars-container').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-res-key]');
+        if (card) {
+          state.selectedMaterial = card.getAttribute('data-res-key');
+          renderInspector();
+        }
+      });
+
+      document.getElementById('res-top-list').addEventListener('click', (e) => {
+        const row = e.target.closest('[data-select-id]');
+        if (row) {
+          selectEntity(row.getAttribute('data-select-id'), true);
+        }
+      });
+
+      const searchInput = document.getElementById('search-bodies');
+      const clearSearchBtn = document.getElementById('btn-clear-search');
+      searchInput.addEventListener('input', () => {
+        state.searchQuery = searchInput.value;
+        clearSearchBtn.classList.toggle('hidden', state.searchQuery.length === 0);
+        renderOutliner();
+      });
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        state.searchQuery = '';
+        clearSearchBtn.classList.add('hidden');
+        renderOutliner();
+      });
+
+      document.getElementById('btn-toggle-subsystems').addEventListener('click', (e) => {
+        const anyCollapsed = Object.values(state.expandedParents).some((v) => !v);
+        Object.keys(state.expandedParents).forEach((k) => {
+          state.expandedParents[k] = anyCollapsed;
+        });
+        e.currentTarget.textContent = anyCollapsed ? 'COLLAPSE ALL' : 'EXPAND ALL';
+        renderOutliner();
+      });
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.outlinerFilter = btn.getAttribute('data-filter');
+          renderOutliner();
+        });
+      });
+
+      // TIME ENGINE CONTROLS
+      const pauseBtn = document.getElementById('btn-pause');
+      pauseBtn.addEventListener('click', () => {
+        state.paused = !state.paused;
+        pauseBtn.classList.toggle('active', state.paused);
+        pauseBtn.textContent = state.paused ? 'RESUME' : 'PAUSE';
+      });
+
+      document.getElementById('btn-step-day').addEventListener('click', () => {
+        state.simDays += 1.0;
+        stepColonies(1.0);
+        updateDateDisplay();
+        renderColoniesPanel();
+      });
+
+      document.getElementById('btn-reset-time').addEventListener('click', () => {
+        state.simDays = 0;
+        state.colonies.earth = createInitialEarthColony();
+
+        updateDateDisplay();
+        rebuildProductionTasksDOM();
+        renderColoniesPanel();
+      });
+
+      document.querySelectorAll('.speed-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.speed-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.simSpeed = parseFloat(btn.getAttribute('data-speed'));
+          state.paused = false;
+          pauseBtn.classList.remove('active');
+          pauseBtn.textContent = 'PAUSE';
+        });
+      });
+
+      // Scale mode remains fixed to optimal hybrid Log-Tactical view
+      state.scaleMode = 'hybrid';
+
+      // OVERLAY TOGGLES
+      document.querySelectorAll('.layer-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const layer = btn.getAttribute('data-layer');
+          state.layers[layer] = !state.layers[layer];
+          btn.classList.toggle('active', state.layers[layer]);
+        });
+      });
+
+      // VIEWPORT SHORTCUTS
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const preset = btn.getAttribute('data-preset');
+          state.subsystemFocusParentId = null;
+          if (preset === 'full') {
+            state.selectedId = 'sol';
+            state.followSelected = false;
+            state.camera.x = 0;
+            state.camera.y = 0;
+            state.camera.targetZoom = state.scaleMode === 'linear' ? 0.09 : 0.42;
+          } else if (preset === 'inner') {
+            state.selectedId = 'sol';
+            state.followSelected = false;
+            state.camera.x = 0;
+            state.camera.y = 0;
+            state.camera.targetZoom = 1.9;
+          } else if (preset === 'earth') {
+            enterSubsystemWell('earth');
+            return;
+          } else if (preset === 'belt') {
+            selectEntity('ceres', true);
+            state.camera.targetZoom = 1.65;
+          } else if (preset === 'jupiter') {
+            enterSubsystemWell('jupiter');
+            return;
+          } else if (preset === 'saturn') {
+            enterSubsystemWell('saturn');
+            return;
+          } else if (preset === 'kuiper') {
+            selectEntity('pluto', true);
+            state.camera.targetZoom = state.scaleMode === 'linear' ? 0.14 : 0.55;
+          }
+          updateSubsystemBanner();
+          renderOutliner();
+          renderInspector();
+        });
+      });
+
+      // CANVAS HUD BUTTONS
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        state.camera.targetZoom = Math.min(60, state.camera.targetZoom * 1.45);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        state.camera.targetZoom = Math.max(0.08, state.camera.targetZoom / 1.45);
+      });
+      document.getElementById('btn-enter-subsystem').addEventListener('click', () => {
+        const ent = BODY_MAP[state.selectedId];
+        const parent = ent && ent.parentId ? BODY_MAP[ent.parentId] : ent;
+        if (parent && parent.moons && parent.moons.length > 0) {
+          enterSubsystemWell(parent.id);
+        } else {
+          state.camera.targetZoom = 4.0;
+        }
+      });
+      document.getElementById('btn-exit-subsystem').addEventListener('click', () => {
+        state.subsystemFocusParentId = null;
+        state.camera.targetZoom = 1.15;
+        updateSubsystemBanner();
+      });
+      document.getElementById('btn-follow-selected').addEventListener('click', (e) => {
+        state.followSelected = !state.followSelected;
+        e.currentTarget.classList.toggle('active', state.followSelected);
+        e.currentTarget.textContent = state.followSelected ? 'TRACK: ON' : 'TRACK: OFF';
+      });
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        state.subsystemFocusParentId = null;
+        state.selectedId = 'sol';
+        state.followSelected = false;
+        state.camera.x = 0;
+        state.camera.y = 0;
+        state.camera.targetZoom = 1.0;
+        updateSubsystemBanner();
+        renderOutliner();
+        renderInspector();
+      });
+
+      // INSPECTOR ACTIONS
+      document.getElementById('btn-insp-focus').addEventListener('click', () => {
+        state.followSelected = true;
+        document.getElementById('btn-follow-selected').classList.add('active');
+        document.getElementById('btn-follow-selected').textContent = 'TRACK: ON';
+        selectEntity(state.selectedId, true);
+      });
+      document.getElementById('btn-insp-set-target').addEventListener('click', () => {
+        const targSel = document.getElementById('select-target');
+        const ent = BODY_MAP[state.selectedId];
+        if (!ent) return;
+        const targetId = ent.parentId ? ent.parentId : ent.id;
+        if ([...targSel.options].some((o) => o.value === targetId)) {
+          targSel.value = targetId;
+          updateDistanceCalculation();
+        }
+      });
+
+      document.querySelectorAll('.insp-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-tab');
+          state.activeTab = tab;
+          document.querySelectorAll('.insp-tab-btn').forEach((b) => {
+            const active = b.getAttribute('data-tab') === tab;
+            b.classList.toggle('active', active);
+            b.classList.toggle('border-slate-400', active);
+            b.classList.toggle('border-transparent', !active);
+          });
+          document.getElementById('tab-panel-telemetry').classList.toggle('hidden', tab !== 'telemetry');
+          document.getElementById('tab-panel-moons').classList.toggle('hidden', tab !== 'moons');
+          document.getElementById('tab-panel-resources').classList.toggle('hidden', tab !== 'resources');
+        });
+      });
+
+      document.getElementById('btn-zoom-moons-tab').addEventListener('click', () => {
+        const ent = BODY_MAP[state.selectedId];
+        const parent = ent && ent.parentId ? BODY_MAP[ent.parentId] : ent;
+        if (parent && parent.moons && parent.moons.length > 0) {
+          enterSubsystemWell(parent.id);
+        }
+      });
+
+      document.getElementById('select-origin').addEventListener('change', updateDistanceCalculation);
+      document.getElementById('select-target').addEventListener('change', updateDistanceCalculation);
+
+      // Panel & Toolbar Close & Summon Buttons
+      document.getElementById('btn-close-left-dock').addEventListener('click', () => setLeftDock(false));
+      document.getElementById('btn-close-right-dock').addEventListener('click', () => setRightDock(false));
+      document.getElementById('btn-summon-left').addEventListener('click', () => setLeftDock(true));
+      document.getElementById('btn-summon-right').addEventListener('click', () => setRightDock(true));
+      document.getElementById('btn-toggle-left-dock').addEventListener('click', () => setLeftDock(!state.ui.leftDock));
+      document.getElementById('btn-toggle-right-dock').addEventListener('click', () => setRightDock(!state.ui.rightDock));
+
+      document.getElementById('btn-close-toolbar').addEventListener('click', () => setToolbar(false));
+      document.getElementById('btn-summon-toolbar').addEventListener('click', () => setToolbar(true));
+      document.getElementById('btn-toggle-toolbar').addEventListener('click', () => setToolbar(!state.ui.toolbar));
+
+      // Upper Tab Row & Colonies Sub-Tab Controls
+      document.getElementById('btn-toggle-colonies').addEventListener('click', () => {
+        if (state.ui.coloniesOpen && state.colonySubTab === 'population') {
+          setColoniesPanel(false);
+        } else {
+          setColonySubTab('population');
+        }
+      });
+      document.getElementById('btn-toggle-production').addEventListener('click', () => {
+        if (state.ui.coloniesOpen && state.colonySubTab === 'production') {
+          setColoniesPanel(false);
+        } else {
+          setColonySubTab('production');
+        }
+      });
+      document.getElementById('btn-toggle-stockpile').addEventListener('click', () => {
+        if (state.ui.coloniesOpen && state.colonySubTab === 'stockpile') {
+          setColoniesPanel(false);
+        } else {
+          setColonySubTab('stockpile');
+        }
+      });
+      document.getElementById('btn-close-colonies').addEventListener('click', () => setColoniesPanel(false));
+      document.getElementById('crumb-colonies').addEventListener('click', () => {
+        selectEntity('earth', true);
+        setColonySubTab('population');
+      });
+      document.getElementById('crumb-earth').addEventListener('click', () => {
+        selectEntity('earth', true);
+        renderColoniesPanel();
+      });
+      document.getElementById('btn-select-colony-earth').addEventListener('click', () => {
+        state.selectedColonyId = 'earth';
+        selectEntity('earth', true);
+        renderColoniesPanel();
+      });
+      document.getElementById('btn-colony-sub-pop').addEventListener('click', () => setColonySubTab('population'));
+      document.getElementById('btn-colony-sub-prod').addEventListener('click', () => setColonySubTab('production'));
+      document.getElementById('btn-colony-sub-stock').addEventListener('click', () => setColonySubTab('stockpile'));
+
+      // Add New Production Task button
+      document.getElementById('btn-add-prod-task').addEventListener('click', () => {
+        const col = state.colonies[state.selectedColonyId] || state.colonies.earth;
+        const itemKey = document.getElementById('select-prod-item').value;
+        if (!col || !PRODUCTION_CATALOG[itemKey]) return;
+
+        const assignedSoFar = col.productionQueue.reduce((acc, t) => acc + t.assignedWorkers, 0);
+        const freeWorkers = Math.max(0, col.qualified - assignedSoFar);
+        const defaultAssign = Math.min(freeWorkers, 50000000); // Default 50M or remaining free workers
+
+        col.productionQueue.push({
+          id: 'task-' + (col.nextTaskSeq++),
+          itemKey,
+          assignedWorkers: defaultAssign,
+          lastStatus: 'SUPPLIED',
+          actualMonthlyOut: 0
+        });
+        rebuildProductionTasksDOM();
+        renderColoniesPanel();
+      });
+
+      // Production Queue Delegation: Slider drag, +/-25M buttons, and Remove Task button
+      function allocateWorkersToTask(col, task, requestedWorkers) {
+        const otherAssigned = col.productionQueue
+          .filter((t) => t.id !== task.id)
+          .reduce((acc, t) => acc + t.assignedWorkers, 0);
+        const maxAvailableForThis = Math.max(0, col.qualified - otherAssigned);
+        task.assignedWorkers = Math.max(0, Math.min(maxAvailableForThis, requestedWorkers));
+      }
+
+      document.getElementById('prod-tasks-list').addEventListener('input', (e) => {
+        const slider = e.target.closest('[data-slider-task]');
+        if (!slider) return;
+        const taskId = slider.getAttribute('data-slider-task');
+        const col = state.colonies[state.selectedColonyId] || state.colonies.earth;
+        const task = col.productionQueue.find((t) => t.id === taskId);
+        if (!task) return;
+
+        const reqWorkers = parseFloat(slider.value) * 1e6;
+        allocateWorkersToTask(col, task, reqWorkers);
+        slider.value = Math.round(task.assignedWorkers / 1e6);
+        renderColoniesPanel();
+      });
+
+      document.getElementById('prod-tasks-list').addEventListener('click', (e) => {
+        const col = state.colonies[state.selectedColonyId] || state.colonies.earth;
+        if (!col) return;
+
+        const rmBtn = e.target.closest('[data-remove-task]');
+        if (rmBtn) {
+          const tid = rmBtn.getAttribute('data-remove-task');
+          col.productionQueue = col.productionQueue.filter((t) => t.id !== tid);
+          rebuildProductionTasksDOM();
+          renderColoniesPanel();
+          return;
+        }
+
+        const stepBtn = e.target.closest('[data-step-task]');
+        if (stepBtn) {
+          const tid = stepBtn.getAttribute('data-step-task');
+          const deltaM = parseFloat(stepBtn.getAttribute('data-delta')) || 0;
+          const task = col.productionQueue.find((t) => t.id === tid);
+          if (task) {
+            allocateWorkersToTask(col, task, task.assignedWorkers + deltaM * 1e6);
+            const sl = document.getElementById(`task-slider-${task.id}`);
+            if (sl) sl.value = Math.round(task.assignedWorkers / 1e6);
+            renderColoniesPanel();
+          }
+        }
+      });
+
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          pauseBtn.click();
+        } else if (e.code === 'Escape') {
+          if (state.subsystemFocusParentId) {
+            document.getElementById('btn-exit-subsystem').click();
+          }
+        } else if (e.key === '+' || e.key === '=') {
+          state.camera.targetZoom = Math.min(60, state.camera.targetZoom * 1.3);
+        } else if (e.key === '-') {
+          state.camera.targetZoom = Math.max(0.08, state.camera.targetZoom / 1.3);
+        } else if (e.key === 'c' || e.key === 'C') {
+          setLeftDock(!state.ui.leftDock);
+        } else if (e.key === 'i' || e.key === 'I') {
+          setRightDock(!state.ui.rightDock);
+        } else if (e.key === 'o' || e.key === 'O') {
+          setToolbar(!state.ui.toolbar);
+        }
+      });
+
+      // =========================================================================
+      // 9. ANIMATION & SIMULATION LOOP
+      // =========================================================================
+      function updateDateDisplay() {
+        const baseMs = Date.UTC(2026, 10, 11, 12, 0, 0);
+        const cur = new Date(baseMs + state.simDays * 86400000);
+        const yr = String(cur.getUTCFullYear()).padStart(4, '0');
+        const mo = String(cur.getUTCMonth() + 1).padStart(2, '0');
+        const da = String(cur.getUTCDate()).padStart(2, '0');
+        const dNum = state.simDays.toFixed(1).padStart(7, '0');
+        document.getElementById('sim-date-display').textContent = `T+${dNum} d (${yr}-${mo}-${da})`;
+      }
+
+      let lastTime = performance.now();
+      function animate(now) {
+        const dt = Math.min(0.1, (now - lastTime) / 1000);
+        lastTime = now;
+
+        state.camera.zoom += (state.camera.targetZoom - state.camera.zoom) * Math.min(1, dt * 10);
+
+        if (!state.paused) {
+          const deltaDays = dt * state.simSpeed;
+          state.simDays += deltaDays;
+          stepColonies(deltaDays);
+          updateDateDisplay();
+          renderColoniesPanel();
+        }
+
+        if (state.followSelected && !state.camera.dragging) {
+          const focusId = state.subsystemFocusParentId || state.selectedId;
+          const ent = BODY_MAP[focusId];
+          if (ent) {
+            const pos = getEntityWorldPos(ent);
+            state.camera.x += (pos.x - state.camera.x) * Math.min(1, dt * 12);
+            state.camera.y += (pos.y - state.camera.y) * Math.min(1, dt * 12);
+          }
+        }
+
+        renderMainStarmap();
+        renderSubsystemScope();
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener('load', () => {
+        populateTransferSelectors();
+        renderOutliner();
+        selectEntity('earth', true);
+        updateDateDisplay();
+        rebuildProductionTasksDOM();
+        renderColoniesPanel();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+  <!-- RETRO PC DOS FUNCTION KEY STATUS BAR -->
+  <footer class="hud-panel z-30 border-t-2 border-slate-600 px-3 py-1 flex items-center justify-between text-xs font-pixel bg-[#141822] text-slate-200 shrink-0">
+    <div class="flex items-center gap-3 overflow-x-auto">
+      <span class="text-white"><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">F1</strong>HELP</span>
+      <span><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">SPACE</strong>PAUSE/RUN</span>
+      <span><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">C</strong>CATALOG</span>
+      <span><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">I</strong>BODY STATS</span>
+      <span><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">O</strong>OVERLAYS</span>
+      <span><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">+/-</strong>ZOOM</span>
+      <span><strong class="bg-slate-300 text-black px-1 rounded-sm mr-1">ESC</strong>UNFOCUS</span>
+    </div>
+    <div class="text-[11px] text-slate-400 hidden sm:block">
+      SOL-BARYCENTER [ONLINE] • MEM: 640K OK
+    </div>
+  </footer>
+
+</body>
+</html>

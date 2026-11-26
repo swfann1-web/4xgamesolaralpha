@@ -1,0 +1,6 @@
+{
+  "name": "SolarMecha4X (Alpha 0.1)",
+  "description": "An Aurora 4X-inspired Solar System Grand Strategy (GSG) / 4X engine with 71 celestial bodies, Keplerian ephemeris time engine, resource accessibility, colony demographics, and HoI4-style production.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
